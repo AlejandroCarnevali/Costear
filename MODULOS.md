@@ -264,7 +264,7 @@ costear/
 │   └── semilla-basic.js               ← SEMILLA de la edición Basic
 ├── herramientas/generar-comercial.mjs
 ├── herramientas/generar-basic.mjs
-├── auditoria/auditar-costear.mjs       ← 249 pruebas del maestro
+├── auditoria/auditar-costear.mjs       ← 253 pruebas del maestro
 ├── auditoria/auditar-costear-comercial.mjs  ← 36 pruebas de la edición comercial
 ├── auditoria/auditar-costear-basic.mjs      ← 36 pruebas de la edición Basic
 ```
@@ -275,7 +275,7 @@ costear/
 
 ```powershell
 # Maestro (incluye módulos, ventas, pagos y compatibilidad con la versión anterior)
-node auditoria/auditar-costear.mjs       # 249/249
+node auditoria/auditar-costear.mjs       # 253/253
 
 # Generar y auditar la edición comercial
 node herramientas/generar-comercial.mjs
@@ -397,12 +397,12 @@ regenerar ambos.
 ## 11. Costear 3D (`costear-completo-3d/`)
 
 Edición separada con **todo el sistema Costear** y una capa visual 3D basada en
-la paleta de Costear Agrícola. No cambia la lógica: las 249 pruebas del maestro
+la paleta de Costear Agrícola. No cambia la lógica: las 253 pruebas del maestro
 siguen pasando.
 
 - Archivo: `costear-3d.html`.
 - Lanzador: `abrir-costear-3d.cmd`.
-- Auditoría: `node auditoria/auditar-costear-3d.mjs` → **249/249**.
+- Auditoría: `node auditoria/auditar-costear-3d.mjs` → **253/253**.
 - Sincronización: `node herramientas/generar-3d.mjs` desde `costear/` regenera
   la copia y su auditoría conservando la capa 3D.
 - Conserva la misma clave `costear.estado.v1` y todos los módulos, roles,
@@ -444,7 +444,7 @@ PDF de control, no una transmisión certificada. La conciliación no se conecta 
 banco: compara lo que el usuario transcribe del extracto.
 
 Estas pantallas se auditan junto con el maestro:
-`node auditoria/auditar-costear.mjs` → **249/249**.
+`node auditoria/auditar-costear.mjs` → **253/253**.
 
 ---
 

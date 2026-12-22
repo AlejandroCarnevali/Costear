@@ -210,7 +210,7 @@ Cada punto indica el resultado esperado. Si algo no cuadra, es un hallazgo.
 node auditoria/auditar-costear.mjs
 ```
 
-Resultado esperado: **249/249 en verde**.
+Resultado esperado: **253/253 en verde**.
 
 | Bloque | QuÃ© comprueba |
 |---|---|
