@@ -5510,6 +5510,104 @@ prueba('conexiones: mapa de enlaces, automatizaciones y exportación', () => {
   afirmar(ArrayBuffer.isView(T.generarPdf(T.docDeConexiones())), 'auditoría de conexiones en PDF');
 });
 
+// ------------------------------------------------------------ perfiles comerciales
+
+function nuevoEntornoPerfiles() {
+  const { contexto } = montarAplicacion();
+  const C = contexto.Costear;
+  C.setRol('admin');
+  C.Modulos.activar('ventas');
+  C.Modulos.activar('vendedores');
+  return C;
+}
+
+prueba('perfiles: el vendedor y el cliente muestran visitas y cotizaciones con acceso directo', () => {
+  const C = nuevoEntornoPerfiles();
+  const v = C.estado.vendedores.find((x) => C.estado.clientes.some((c) => c.vendedor_id === x.id && Number(c.activo) !== 0));
+  const c = C.estado.clientes.find((x) => x.vendedor_id === v.id && Number(x.activo) !== 0);
+  afirmar(!!v && !!c, 'la semilla trae vendedor con cliente');
+  const prod = C.estado.productos.find((p) => Number(p.activo) !== 0);
+  const visita = C.Acciones.crearVisita({
+    vendedor_id: v.id, cliente_id: c.id, fecha: C.estado.hoy, hora: '10:30', motivo: 'Seguimiento de perfil',
+  });
+  afirmar(visita.ok, 'agenda visita: ' + (visita.error || ''));
+  const cot = C.crearCotizacion({
+    cliente_id: c.id, vendedor_id: v.id, validez_dias: 10,
+    items: [{ producto_id: prod.id, cantidad: 2 }],
+  });
+  afirmar(cot.ok, 'emite cotización: ' + (cot.error || ''));
+
+  const pv = C.Vistas.vendedor(v.id, new URLSearchParams(''));
+  afirmar(pv.includes('Perfil del vendedor'), 'subtítulo del perfil del vendedor');
+  afirmar(pv.includes('Calendario de visitas') && pv.includes('Cotizaciones del vendedor'), 'secciones del vendedor');
+  afirmar(pv.includes('data-form="visita"'), 'el vendedor programa visitas desde su perfil');
+  afirmar(pv.includes(c.nombre) && pv.includes(cot.numero), 'muestra cliente y cotización del vendedor');
+  afirmar(pv.includes('#/cotizaciones/nueva?vendedor=' + v.id), 'enlace a nueva cotización con vendedor');
+  afirmar(!pv.includes('undefined') && !pv.includes('NaN'), 'perfil del vendedor sin huecos');
+  afirmar(C.Vistas.vendedores().includes('#/vendedores/' + v.id), 'la lista enlaza al perfil');
+
+  const pc = C.Vistas.cliente(c.id, new URLSearchParams(''));
+  afirmar(pc.includes('Cotizaciones del cliente') && pc.includes('Calendario de visitas'), 'secciones del cliente');
+  afirmar(pc.includes('data-form="visita"'), 'el cliente programa visitas desde su perfil');
+  afirmar(pc.includes(cot.numero), 'la cotización aparece en el perfil del cliente');
+  afirmar(pc.includes('#/cotizaciones/nueva?cliente=' + c.id), 'enlace a nueva cotización con cliente');
+  afirmar(!pc.includes('undefined') && !pc.includes('NaN'), 'perfil del cliente sin huecos');
+});
+
+prueba('cotización desde el perfil: preselecciona cliente y vendedor', () => {
+  const C = nuevoEntornoPerfiles();
+  const v = C.estado.vendedores[0];
+  const c = C.estado.clientes.find((x) => x.vendedor_id === v.id && Number(x.activo) !== 0);
+  afirmar(!!c, 'cliente asignado');
+  const vista = C.Vistas.cotizacionNueva(new URLSearchParams('cliente=' + c.id + '&vendedor=' + v.id));
+  afirmar(vista.includes('name="vendedor_id"'), 'campo vendedor en la cotización');
+  afirmar(vista.includes('<option value="' + c.id + '" selected>'), 'cliente preseleccionado');
+  afirmar(vista.includes('<option value="' + v.id + '" selected>'), 'vendedor preseleccionado');
+});
+
+prueba('perfil de proveedor: inventario, pagos y estado de cuenta', () => {
+  const C = nuevoEntornoPerfiles();
+  const prov = C.estado.proveedores.find((p) => C.estado.pagos_proveedor.some((pg) => {
+    const c = C.estado.compras.find((x) => x.id === pg.compra_id);
+    return c && c.proveedor_id === p.id;
+  }));
+  afirmar(!!prov, 'proveedor con pago en la semilla');
+  const compra = C.estado.compras.find((c) => c.proveedor_id === prov.id &&
+    C.estado.pagos_proveedor.some((pg) => pg.compra_id === c.id));
+  const prod = C.estado.productos[0];
+  const provAnterior = prod.proveedor_id;
+  prod.proveedor_id = prov.id;
+  try {
+    const vista = C.Vistas.proveedor(prov.id);
+    afirmar(vista.includes('Perfil del proveedor'), 'cabecera del perfil del proveedor');
+    afirmar(vista.includes('Inventario de sus productos') && vista.includes(prod.nombre), 'inventario del proveedor');
+    afirmar(vista.includes('Pagos realizados') && vista.includes('Estado de cuenta'), 'pagos y estado de cuenta');
+    afirmar(vista.includes(compra.numero), 'documento del estado de cuenta');
+    afirmar(!vista.includes('undefined') && !vista.includes('NaN'), 'perfil del proveedor sin huecos');
+    afirmar(C.Vistas.proveedores().includes('#/proveedores/' + prov.id), 'la lista enlaza al perfil');
+  } finally {
+    prod.proveedor_id = provAnterior;
+  }
+});
+
+prueba('los perfiles comerciales se abren por ruta y sin errores', () => {
+  const { app, ventana, contexto } = montarAplicacion();
+  const st = contexto.Costear.estado;
+  const v = st.vendedores[0];
+  const c = st.clientes.find((x) => x.vendedor_id === v.id) || st.clientes[0];
+  const p = st.proveedores[0];
+  contexto.location.hash = '#/vendedores/' + v.id;
+  ventana.hashchange();
+  afirmar(app.innerHTML.includes('Perfil del vendedor'), 'ruta del vendedor');
+  contexto.location.hash = '#/clientes/' + c.id;
+  ventana.hashchange();
+  afirmar(app.innerHTML.includes('Cotizaciones del cliente'), 'ruta del cliente');
+  contexto.location.hash = '#/proveedores/' + p.id;
+  ventana.hashchange();
+  afirmar(app.innerHTML.includes('Inventario de sus productos') && app.innerHTML.includes('Estado de cuenta'), 'ruta del proveedor');
+  afirmar(!app.innerHTML.includes('undefined') && !app.innerHTML.includes('NaN'), 'sin huecos en las rutas');
+});
+
 // ------------------------------------------------------------ salida
 
 if (pendientes.length) await Promise.all(pendientes);

@@ -13629,7 +13629,7 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
     });
   }
 
-  function vistaCliente(id) {
+  function vistaCliente(id, params) {
     const c = clienteDe(id);
     if (!c) return layout({ titulo: 'Cliente', activo: 'clientes', contenido: '<section class="tarjeta"><div class="vacio">Cliente no encontrado.</div></section>' });
     const conVendedor = moduloActivo('vendedores');
@@ -13639,6 +13639,30 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
       .slice().sort(function (a, b) { return a.emision < b.emision ? 1 : -1; });
     const pagos = estado.pagos.filter(function (p) { return p.cliente_id === c.id; }).slice().reverse();
     const saldo = saldoCliente(c.id);
+
+    const clave = (params && params.get && params.get('mes')) || estado.hoy.slice(0, 7);
+    const cotizacionesCliente = cotizacionesLista().filter(function (q) { return q.cliente_id === c.id; })
+      .slice().sort(function (a, b) { return b.id - a.id; });
+    const visitasCliente = visitasDelMes(clave, null, c.id);
+    const nuevaCotizacion = puede(estado.rol, 'ventas')
+      ? '<a class="btn btn--primario btn--sm" href="#/cotizaciones/nueva?cliente=' + c.id +
+        (c.vendedor_id ? '&vendedor=' + c.vendedor_id : '') + '">Nueva cotización</a>'
+      : '';
+    const mesNavCliente = '<div class="acciones-form" style="margin-bottom:8px">' +
+      '<a class="btn btn--fantasma btn--sm" href="#/clientes/' + c.id + '?mes=' + mesSuma(clave, -1) + '">← Anterior</a>' +
+      '<strong>' + esc(clave) + '</strong>' +
+      '<a class="btn btn--fantasma btn--sm" href="#/clientes/' + c.id + '?mes=' + mesSuma(clave, 1) + '">Siguiente →</a>' +
+      '</div>';
+    const movimientoCliente = '<div class="rejilla rejilla--2" style="margin-top:16px">' +
+      '<section class="tarjeta"><header class="tarjeta__cab"><div><h2>Cotizaciones del cliente</h2>' +
+        '<p>Presupuestos emitidos para esta cuenta.</p></div>' + nuevaCotizacion + '</header>' +
+        tablaCotizacionesPerfilHTML(cotizacionesCliente, 'cliente') + '</section>' +
+      '<section class="tarjeta"><header class="tarjeta__cab"><div><h2>Calendario de visitas</h2>' +
+        '<p>Agenda del cliente por mes.</p></div></header>' + mesNavCliente +
+        calendarioVisitasHTML(clave, null, c.id) +
+        '<div style="margin-top:12px">' + tablaVisitasPerfilHTML(visitasCliente, 'cliente') + '</div>' +
+      '</section>' +
+    '</div>' + formularioVisitaPerfilHTML(null, c.id);
 
     const contenido = '<div class="rejilla rejilla--2-1">' +
       '<section class="tarjeta"><header class="tarjeta__cab"><div><h2>Pedidos</h2>' +
@@ -13681,7 +13705,7 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
     return layout({
       titulo: c.nombre,
       subtitulo: c.codigo + (conVendedor ? ' · ' + (v ? v.nombre : 'sin vendedor') : ''),
-      activo: 'clientes', contenido: contenido,
+      activo: 'clientes', contenido: contenido + movimientoCliente,
       acciones: puede(estado.rol, 'catalogo') ? '<a class="btn btn--fantasma" href="#/clientes/' + c.id + '/editar">Editar ficha</a>' : '',
     });
   }
@@ -13760,10 +13784,11 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
     return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0');
   }
 
-  function visitasDelMes(clave, vendedorId) {
+  function visitasDelMes(clave, vendedorId, clienteId) {
     return (estado.visitas || []).filter(function (v) {
       return String(v.fecha || '').slice(0, 7) === clave &&
-        (!vendedorId || v.vendedor_id === Number(vendedorId));
+        (!vendedorId || v.vendedor_id === Number(vendedorId)) &&
+        (!clienteId || v.cliente_id === Number(clienteId));
     }).sort(function (a, b) {
       return (a.fecha + (a.hora || '')) < (b.fecha + (b.hora || '')) ? -1 : 1;
     });
@@ -13814,14 +13839,14 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
     return '<span class="badge badge--' + tono + '"><span class="badge__punto"></span>' + texto + '</span>';
   }
 
-  function calendarioVisitasHTML(clave, vendedorId) {
+  function calendarioVisitasHTML(clave, vendedorId, clienteId) {
     const p = String(clave).split('-').map(Number);
     const y = p[0]; const m = p[1];
     const primero = new Date(Date.UTC(y, m - 1, 1));
     const desplazamiento = (primero.getUTCDay() + 6) % 7;
     const dias = new Date(Date.UTC(y, m, 0)).getUTCDate();
     const porDia = {};
-    visitasDelMes(clave, vendedorId).forEach(function (v) {
+    visitasDelMes(clave, vendedorId, clienteId).forEach(function (v) {
       (porDia[v.fecha] = porDia[v.fecha] || []).push(v);
     });
     const celdas = [];
@@ -13851,6 +13876,70 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
           }).join('') + (d.visitas.length > 3 ? '<span class="tenue">+' +
             (d.visitas.length - 3) + ' más</span>' : '')) + '</div>';
       }).join('') + '</div>';
+  }
+
+  function formularioVisitaPerfilHTML(vendedorId, clienteId) {
+    if (!puede(estado.rol, 'catalogo')) return '';
+    const vid = Number(vendedorId) || 0;
+    const cid = Number(clienteId) || 0;
+    const c = cid ? clienteDe(cid) : null;
+    let vendedorFijo = vid || (c && Number(c.vendedor_id)) || 0;
+    if (vendedorFijo && !vendedorDe(vendedorFijo)) vendedorFijo = 0;
+    const activos = function (x) { return Number(x.activo) !== 0; };
+    const vendedores = ordenarAlfabetico(estado.vendedores.filter(activos));
+    const clientes = ordenarAlfabetico(estado.clientes.filter(function (x) {
+      return activos(x) && (cid === x.id || !vid || !x.vendedor_id || Number(x.vendedor_id) === vid);
+    }));
+    if (!vendedorFijo && !vendedores.length) {
+      return '<section class="tarjeta"><div class="vacio">No hay vendedores activos para programar la visita.</div></section>';
+    }
+    if (!cid && !clientes.length) {
+      return '<section class="tarjeta"><div class="vacio">No hay clientes disponibles para este vendedor.</div></section>';
+    }
+    const campoVendedor = vendedorFijo
+      ? '<input type="hidden" name="vendedor_id" value="' + vendedorFijo + '">' +
+        '<div class="campo"><span>Vendedor</span><strong>' + esc((vendedorDe(vendedorFijo) || {}).nombre || '') + '</strong></div>'
+      : '<label class="campo"><span>Vendedor</span><select name="vendedor_id" required>' +
+        vendedores.map(function (v) { return '<option value="' + v.id + '">' + esc(v.nombre) + '</option>'; }).join('') +
+        '</select></label>';
+    const campoCliente = cid
+      ? '<input type="hidden" name="cliente_id" value="' + cid + '">' +
+        '<div class="campo"><span>Cliente</span><strong>' + esc((c || {}).nombre || '') + '</strong></div>'
+      : '<label class="campo"><span>Cliente</span><select name="cliente_id" required>' +
+        clientes.map(function (x) { return '<option value="' + x.id + '">' + esc(x.nombre) + '</option>'; }).join('') +
+        '</select></label>';
+    return '<section class="tarjeta"><header class="tarjeta__cab"><div><h2>Programar visita</h2>' +
+      '<p>Elija fecha, hora y motivo. La visita aparece en el perfil y en el calendario.</p></div></header>' +
+      '<form data-form="visita"><div class="rejilla rejilla--2">' + campoVendedor + campoCliente + '</div>' +
+      '<div class="rejilla rejilla--3">' +
+        '<label class="campo"><span>Fecha</span><input type="date" name="fecha" value="' + estado.hoy + '" required></label>' +
+        '<label class="campo"><span>Hora</span><input type="time" name="hora" value="09:00" required></label>' +
+        '<label class="campo"><span>Motivo</span><input name="motivo" maxlength="100" placeholder="Cobranza, presentación, seguimiento…"></label>' +
+      '</div>' +
+      '<label class="campo"><span>Notas</span><input name="notas" maxlength="200" placeholder="Opcional"></label>' +
+      '<div class="acciones-form"><button class="btn btn--primario" type="submit">Programar visita</button></div>' +
+      '</form></section>';
+  }
+
+  function tablaVisitasPerfilHTML(visitas, modo) {
+    const verVendedor = modo === 'cliente';
+    return tabla(
+      [{ titulo: 'Fecha' }, { titulo: 'Hora' }, { titulo: verVendedor ? 'Vendedor' : 'Cliente' },
+        { titulo: 'Motivo' }, { titulo: 'Estado' }, { titulo: 'Acciones' }],
+      visitas.map(function (v) {
+        const cli = clienteDe(v.cliente_id) || {};
+        const ven = vendedorDe(v.vendedor_id) || {};
+        return '<tr><td>' + fmtFecha(v.fecha) + '</td><td>' + esc(v.hora || '') + '</td>' +
+          '<td>' + esc((verVendedor ? ven.nombre : cli.nombre) || '—') + '</td>' +
+          '<td class="tenue">' + esc(v.motivo || '') + '</td>' +
+          '<td>' + badgeVisita(v.estado) + '</td>' +
+          '<td class="acciones-fila">' + (puede(estado.rol, 'catalogo')
+            ? (v.estado === 'programada'
+              ? '<button class="btn btn--primario btn--xs" type="button" data-accion="visita-gps" data-id="' + v.id + '">GPS</button>' : '') +
+              (v.estado !== 'realizada' ? '<button class="btn btn--fantasma btn--xs" type="button" data-accion="visita-estado" data-id="' + v.id + '" data-estado="realizada">Realizada</button>' : '') +
+              (v.estado !== 'cancelada' ? '<button class="btn btn--fantasma btn--xs" type="button" data-accion="visita-estado" data-id="' + v.id + '" data-estado="cancelada">Cancelar</button>' : '')
+            : '') + '</td></tr>';
+      }), 'Sin visitas en este mes');
   }
 
   function vistaVisitas(params) {
@@ -14023,7 +14112,8 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
           '<div class="meta-vendedor"><div class="meta-vendedor__cab"><span>Cumplimiento de meta</span><strong>' +
             v.cumplimiento.toFixed(0) + '%</strong></div>' +
             barra(v.cumplimiento, v.cumplimiento >= 100 ? 'verde' : v.cumplimiento >= 60 ? 'azul' : 'ambar') +
-            '<small class="tenue">Meta mensual ' + money(v.meta_mes_cents) + '</small></div></section>';
+            '<small class="tenue">Meta mensual ' + money(v.meta_mes_cents) + '</small></div>' +
+            '<div class="acciones-form"><a class="btn btn--fantasma btn--sm" href="#/vendedores/' + v.id + '">Ver perfil</a></div></section>';
       }).join('') + '</div>';
 
     return layout({
@@ -14031,6 +14121,57 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
       activo: 'vendedores', contenido: contenido + portalAccesoCard('vendedor', estado.vendedores),
       acciones: '<a class="btn btn--fantasma" href="#/reporte-vendedores">Reporte de vendedores</a>' +
         (puede(estado.rol, 'catalogo') ? '<a class="btn btn--primario" href="#/vendedores/nuevo">' + ico('mas', 'ico--xs') + ' Nuevo vendedor</a>' : ''),
+    });
+  }
+
+  function vistaVendedor(id, params) {
+    const v = vendedorDe(id);
+    if (!v) {
+      return layout({ titulo: 'Vendedor', activo: 'vendedores',
+        contenido: '<section class="tarjeta"><div class="vacio">Vendedor no encontrado. ' +
+          '<a class="enlace" href="#/vendedores">Ver vendedores</a></div></section>' });
+    }
+    const clave = (params && params.get && params.get('mes')) || estado.hoy.slice(0, 7);
+    const cartera = carteraVendedores().filter(function (x) { return x.id === v.id; })[0] || {};
+    const visitas = visitasDelMes(clave, v.id);
+    const cotizaciones = cotizacionesLista().filter(function (q) { return q.vendedor_id === v.id; })
+      .slice().sort(function (a, b) { return b.id - a.id; });
+    const totalCotizado = cotizaciones.reduce(function (s, q) { return s + (q.total_cents || 0); }, 0);
+    const clientes = estado.clientes.filter(function (c) { return c.vendedor_id === v.id && Number(c.activo) !== 0; });
+    const nuevaCotizacion = puede(estado.rol, 'ventas')
+      ? '<a class="btn btn--primario btn--sm" href="#/cotizaciones/nueva?vendedor=' + v.id + '">Nueva cotización</a>'
+      : '';
+    const mesNav = '<div class="acciones-form" style="margin-bottom:8px">' +
+      '<a class="btn btn--fantasma btn--sm" href="#/vendedores/' + v.id + '?mes=' + mesSuma(clave, -1) + '">← Anterior</a>' +
+      '<strong>' + esc(clave) + '</strong>' +
+      '<a class="btn btn--fantasma btn--sm" href="#/vendedores/' + v.id + '?mes=' + mesSuma(clave, 1) + '">Siguiente →</a>' +
+      '</div>';
+    return layout({
+      titulo: v.nombre,
+      subtitulo: 'Perfil del vendedor · ' + fmtNum(clientes.length) + ' clientes' + (v.telefono ? ' · ' + v.telefono : ''),
+      activo: 'vendedores',
+      acciones: '<a class="btn btn--fantasma btn--sm" href="#/vendedores">← Vendedores</a>' +
+        '<a class="btn btn--fantasma btn--sm" href="#/reporte-vendedores?mes=' + clave + '">Reporte</a>',
+      contenido: '<div class="rejilla rejilla--kpi">' +
+          kpi({ etiqueta: 'Visitas del mes', icono: 'reloj', valor: '<span class="cifra-conteo">' + visitas.length + '</span>',
+            pie: '<span class="tenue">' + esc(clave) + '</span>' }) +
+          kpi({ etiqueta: 'Cotizaciones', icono: 'documento', valor: '<span class="cifra-conteo">' + cotizaciones.length + '</span>',
+            pie: '<span class="tenue">' + money(totalCotizado, true) + '</span>' }) +
+          kpi({ etiqueta: 'Clientes', icono: 'clientes', tono: 'verde', valor: '<span class="cifra-conteo">' + fmtNum(clientes.length) + '</span>',
+            pie: '<span class="tenue">Cartera asignada</span>' }) +
+          kpi({ etiqueta: 'Cartera', icono: 'cobranza', tono: 'ambar', valor: money(cartera.cartera || 0, true),
+            pie: '<span class="tenue">Saldo pendiente</span>' }) +
+        '</div>' +
+        '<div class="rejilla rejilla--2" style="margin-top:16px">' +
+          '<section class="tarjeta"><header class="tarjeta__cab"><div><h2>Calendario de visitas</h2>' +
+            '<p>Agenda del vendedor por mes.</p></div></header>' + mesNav +
+            calendarioVisitasHTML(clave, v.id) +
+            '<div style="margin-top:12px">' + tablaVisitasPerfilHTML(visitas, 'vendedor') + '</div>' +
+          '</section>' +
+          '<section class="tarjeta"><header class="tarjeta__cab"><div><h2>Cotizaciones del vendedor</h2>' +
+            '<p>Presupuestos emitidos por esta persona.</p></div>' + nuevaCotizacion + '</header>' +
+            tablaCotizacionesPerfilHTML(cotizaciones, 'vendedor') + '</section>' +
+        '</div>' + formularioVisitaPerfilHTML(v.id, null),
     });
   }
 
@@ -17503,7 +17644,7 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
         tabla([{ titulo: 'Proveedor' }, { titulo: 'RIF' }, { titulo: 'Contacto' }, { titulo: 'Crédito', clase: 'num' },
           { titulo: 'Compras', clase: 'num' }, { titulo: 'Por pagar', clase: 'num' }],
           filas.map(function (f) {
-            return '<tr><td><strong>' + esc(f.proveedor.nombre) + '</strong><small class="tenue">' + esc(f.proveedor.telefono || '') + '</small></td>' +
+            return '<tr><td><strong><a class="enlace" href="#/proveedores/' + f.proveedor.id + '">' + esc(f.proveedor.nombre) + '</a></strong><small class="tenue">' + esc(f.proveedor.telefono || '') + '</small></td>' +
               '<td class="tenue">' + esc(f.proveedor.rif || '—') + '</td>' +
               '<td class="tenue">' + esc(f.proveedor.contacto || '—') + '</td>' +
               '<td class="num">' + fmtNum(f.proveedor.dias_credito) + ' días</td>' +
@@ -17548,6 +17689,105 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
       activo: 'proveedores', contenido: contenido +
         portalAccesoCard('proveedor', estado.proveedores) + propuestasProveedorCard(),
       acciones: botonesDescarga('proveedores'),
+    });
+  }
+
+  function vistaProveedor(id) {
+    const p = proveedorDe(id);
+    if (!p) {
+      return layout({ titulo: 'Proveedor', activo: 'proveedores',
+        contenido: '<section class="tarjeta"><div class="vacio">Proveedor no encontrado. ' +
+          '<a class="enlace" href="#/proveedores">Ver proveedores</a></div></section>' });
+    }
+    const compras = estado.compras.filter(function (c) { return c.proveedor_id === p.id; })
+      .slice().sort(function (a, b) { return a.fecha < b.fecha ? 1 : -1; });
+    const ids = {};
+    compras.forEach(function (c) { ids[c.id] = 1; });
+    const pagos = (estado.pagos_proveedor || []).filter(function (x) { return ids[x.compra_id]; })
+      .slice().sort(function (a, b) { return a.fecha < b.fecha ? 1 : -1; });
+    const productos = estado.productos.filter(function (x) { return proveedorDeProducto(x.id) === p.id; });
+    const propuestas = (estado.productos_proveedor || []).filter(function (x) { return x.proveedor_id === p.id; });
+    const notas = (estado.notas || []).filter(function (n) {
+      return n.documento_tipo === 'compra' && ids[n.compra_id];
+    });
+    const saldo = compras.reduce(function (s, c) { return s + saldoCompra(c); }, 0);
+    const comprado = compras.reduce(function (s, c) { return s + c.total_cents; }, 0);
+    const pagado = pagos.reduce(function (s, x) { return s + (x.monto_usd_cents || 0); }, 0);
+    const unidades = productos.reduce(function (s, x) { return s + stockDe(x.id); }, 0);
+    const valorInventario = productos.reduce(function (s, x) { return s + stockDe(x.id) * (x.costo_cents || 0); }, 0);
+    const inventario = '<section class="tarjeta"><header class="tarjeta__cab"><div><h2>Inventario de sus productos</h2>' +
+      '<p>Existencias, costo y precio de los productos que suministra.</p></div>' +
+      (propuestas.length ? '<span class="chip chip--suave">' + propuestas.length + ' propuesta(s)</span>' : '') +
+      '</header>' +
+      (productos.length
+        ? tablaInventarioProductos(productos, { mostrarProveedor: false, editar: puede(estado.rol, 'catalogo') })
+        : '<div class="vacio">Todavía no hay productos aprobados de este proveedor.</div>') +
+      '</section>';
+    const pagosHtml = '<section class="tarjeta"><header class="tarjeta__cab"><div><h2>Pagos realizados</h2>' +
+      '<p>Montos que se le han pagado a este proveedor.</p></div>' +
+      '<span class="chip chip--suave">' + money(pagado, true) + '</span></header>' +
+      tabla([{ titulo: 'Fecha' }, { titulo: 'Compra' }, { titulo: 'Monto', clase: 'num' }],
+        pagos.map(function (x) {
+          const c = compraDe(x.compra_id) || {};
+          return '<tr><td class="tenue">' + fmtFecha(x.fecha) + '</td><td>' + esc(c.numero || '—') + '</td>' +
+            '<td class="num"><strong>' + money(x.monto_usd_cents || 0) + '</strong></td></tr>';
+        }), 'Sin pagos registrados') + '</section>';
+    const estadoCuenta = '<section class="tarjeta"><header class="tarjeta__cab"><div><h2>Estado de cuenta</h2>' +
+      '<p>Compras, saldo pendiente, pagos y notas del proveedor.</p></div></header>' +
+      '<div class="caja-saldo"><span>Saldo por pagar</span><strong>' + money(saldo) + '</strong>' +
+        '<small>' + compras.length + ' compra(s) · ' + money(comprado, true) + ' comprado</small></div>' +
+      tabla([{ titulo: 'Documento' }, { titulo: 'Fecha' }, { titulo: 'Total', clase: 'num' },
+        { titulo: 'Saldo', clase: 'num' }, { titulo: 'Estado' }],
+        compras.map(function (c) {
+          const doc = documentoCompra(c);
+          return '<tr><td><strong>' + esc(doc.nombre + ' ' + doc.numero) + '</strong></td>' +
+            '<td class="tenue">' + fmtFecha(c.fecha) + '</td>' +
+            '<td class="num">' + money(c.total_cents) + '</td><td class="num"><strong>' + money(saldoCompra(c)) + '</strong></td>' +
+            '<td>' + esc(c.estado) + '</td></tr>';
+        }), 'Sin compras registradas') +
+      (notas.length ? '<div style="margin-top:14px"><h3>Notas de crédito y débito</h3>' +
+        tabla([{ titulo: 'Número' }, { titulo: 'Fecha' }, { titulo: 'Tipo' }, { titulo: 'Total', clase: 'num' }],
+          notas.map(function (n) {
+            return '<tr><td>' + esc(n.numero) + '</td><td>' + fmtFecha(n.fecha) + '</td>' +
+              '<td>' + esc(n.tipo === 'credito' ? 'Crédito' : 'Débito') + '</td>' +
+              '<td class="num">' + money(n.total_cents) + '</td></tr>';
+          }), 'Sin notas') + '</div>' : '') +
+      '</section>';
+    return layout({
+      titulo: p.nombre,
+      subtitulo: 'Perfil del proveedor · RIF ' + (p.rif || '—') + ' · ' + fmtNum(p.dias_credito) + ' días de crédito',
+      activo: 'proveedores',
+      acciones: '<a class="btn btn--fantasma btn--sm" href="#/proveedores">← Proveedores</a>' +
+        '<a class="btn btn--fantasma btn--sm" href="#/inventario">Inventario</a>' +
+        (puede(estado.rol, 'porpagar') ? '<a class="btn btn--fantasma btn--sm" href="#/porpagar">Cuentas por pagar</a>' : ''),
+      contenido: '<div class="rejilla rejilla--kpi">' +
+          kpi({ etiqueta: 'Por pagar', icono: 'documento', tono: 'ambar', valor: money(saldo, true),
+            pie: '<span class="tenue">' + compras.length + ' compra(s)</span>' }) +
+          kpi({ etiqueta: 'Pagado', icono: 'dinero', tono: 'verde', valor: money(pagado, true),
+            pie: '<span class="tenue">' + pagos.length + ' pago(s)</span>' }) +
+          kpi({ etiqueta: 'Comprado', icono: 'pedidos', valor: money(comprado, true),
+            pie: '<span class="tenue">Histórico</span>' }) +
+          kpi({ etiqueta: 'Inventario', icono: 'caja', tono: 'azul', valor: money(valorInventario, true),
+            pie: '<span class="tenue">' + fmtNum(productos.length) + ' productos · ' + fmtNum(unidades) + ' unidades</span>' }) +
+        '</div>' +
+        '<div class="rejilla rejilla--2-1" style="margin-top:16px">' +
+          '<section class="tarjeta"><header class="tarjeta__cab"><div><h2>Ficha del proveedor</h2></div>' +
+            '<span class="chip chip--suave">' + esc(p.activo === 0 ? 'Archivado' : 'Activo') + '</span></header>' +
+            '<dl class="datos"><div><dt>RIF</dt><dd>' + esc(p.rif || '—') + '</dd></div>' +
+              '<div><dt>Contacto</dt><dd>' + esc(p.contacto || '—') + '</dd></div>' +
+              '<div><dt>Teléfono</dt><dd>' + esc(p.telefono || '—') + '</dd></div>' +
+              '<div><dt>Dirección</dt><dd>' + esc(p.direccion || '—') + '</dd></div>' +
+              '<div><dt>Días de crédito</dt><dd>' + fmtNum(p.dias_credito) + '</dd></div>' +
+              '<div><dt>Productos</dt><dd>' + fmtNum(productos.length) + '</dd></div></dl></section>' +
+          '<section class="tarjeta"><header class="tarjeta__cab"><div><h2>Resumen</h2></div></header>' +
+            '<div class="caja-saldo"><span>Saldo por pagar</span><strong>' + money(saldo) + '</strong>' +
+              '<small>' + money(pagado, true) + ' pagados</small></div>' +
+            '<p class="tenue pie-nota">' + (propuestas.length
+              ? propuestas.length + ' propuesta(s) de producto registradas.'
+              : 'Sin propuestas de producto.') + '</p></section>' +
+        '</div>' +
+        '<div style="margin-top:16px">' + inventario + '</div>' +
+        '<div class="rejilla rejilla--2" style="margin-top:16px">' + pagosHtml + estadoCuenta + '</div>',
     });
   }
 
@@ -17948,6 +18188,21 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
     return cotizacionesLista().filter(function (c) { return c.id === Number(id); })[0] || null;
   }
 
+  function tablaCotizacionesPerfilHTML(lista, modo) {
+    const verVendedor = modo === 'cliente';
+    return tabla(
+      [{ titulo: 'Número' }, { titulo: 'Fecha' }, { titulo: verVendedor ? 'Vendedor' : 'Cliente' },
+        { titulo: 'Válida hasta' }, { titulo: 'Total', clase: 'num' }, { titulo: 'Estado' }, { titulo: '' }],
+      lista.map(function (q) {
+        const v = vendedorDe(q.vendedor_id) || {};
+        return '<tr><td><strong>' + esc(q.numero) + '</strong></td><td class="tenue">' + fmtFecha(q.fecha) + '</td>' +
+          '<td>' + esc((verVendedor ? (q.vendedor_nombre || v.nombre) : q.cliente_nombre) || '—') + '</td>' +
+          '<td class="tenue">' + fmtFecha(q.valido_hasta) + '</td>' +
+          '<td class="num">' + money(q.total_cents) + '</td><td>' + esc(q.estado) + '</td>' +
+          '<td><a class="enlace" href="#/cotizacion?id=' + q.id + '">Ver</a></td></tr>';
+      }), 'Sin cotizaciones');
+  }
+
   function crearCotizacion(datos) {
     const no = permiso('ventas', 'ventas');
     if (no) return fallo(no);
@@ -18076,12 +18331,17 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
     });
   }
 
-  function vistaCotizacionNueva() {
+  function vistaCotizacionNueva(params) {
     if (!puede(estado.rol, 'ventas')) {
       return layout({ titulo: 'Nueva cotización', activo: 'cotizaciones',
         contenido: '<section class="tarjeta"><div class="vacio">Su rol no puede crear cotizaciones.</div></section>' });
     }
+    const consulta = params || new URLSearchParams('');
+    const clientePrevio = Number(consulta.get('cliente')) || 0;
+    const cuenta = cuentaActual() || {};
+    const vendedorPrevio = Number(consulta.get('vendedor')) || Number(cuenta.vendedor_id) || 0;
     const clientes = estado.clientes.filter(function (c) { return c.activo !== 0; });
+    const vendedores = ordenarAlfabetico(estado.vendedores.filter(function (v) { return v.activo !== 0; }));
     const productos = estado.productos.filter(function (p) { return p.activo !== 0; });
     const opciones = '<option value="">—</option>' + productos.map(function (p) {
       return '<option value="' + p.id + '">' + esc(p.sku + ' · ' + p.nombre) + '</option>';
@@ -18098,9 +18358,16 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
       acciones: '<a class="btn btn--fantasma btn--sm" href="#/cotizaciones">← Cotizaciones</a>',
       contenido: '<section class="tarjeta"><header class="tarjeta__cab"><div><h2>Datos de la cotización</h2></div></header>' +
         '<form data-form="cotizacion">' +
-          '<div class="rejilla rejilla--2">' +
+          '<div class="rejilla rejilla--3">' +
             '<label class="campo"><span>Cliente</span><select name="cliente_id"><option value="0">Consumidor final</option>' +
-              clientes.map(function (c) { return '<option value="' + c.id + '">' + esc(c.nombre) + '</option>'; }).join('') +
+              clientes.map(function (c) {
+                return '<option value="' + c.id + '"' + (c.id === clientePrevio ? ' selected' : '') + '>' + esc(c.nombre) + '</option>';
+              }).join('') +
+            '</select></label>' +
+            '<label class="campo"><span>Vendedor</span><select name="vendedor_id"><option value="">Sin vendedor</option>' +
+              vendedores.map(function (v) {
+                return '<option value="' + v.id + '"' + (v.id === vendedorPrevio ? ' selected' : '') + '>' + esc(v.nombre) + '</option>';
+              }).join('') +
             '</select></label>' +
             '<label class="campo"><span>Validez (días)</span><input name="validez_dias" type="number" min="1" max="365" value="15"></label>' +
           '</div>' + lineas +
@@ -23593,7 +23860,8 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
         if (pid && cant > 0) items.push({ producto_id: pid, cantidad: cant });
       }
       const rq = crearCotizacion({
-        cliente_id: Number(datos.cliente_id) || 0, items: items,
+        cliente_id: Number(datos.cliente_id) || 0,
+        vendedor_id: Number(datos.vendedor_id) || 0, items: items,
         validez_dias: datos.validez_dias, notas: datos.notas,
       });
       if (!rq.ok) { toast(rq.error, 'error'); return; }
@@ -27467,9 +27735,10 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
     if (camino === '/clientes') return vistaClientes();
     if (camino === '/clientes/nuevo') return vistaClienteForm(null);
     if ((m = /^\/clientes\/(\d+)\/editar$/.exec(camino))) return vistaClienteForm(Number(m[1]));
-    if ((m = /^\/clientes\/(\d+)$/.exec(camino))) return vistaCliente(Number(m[1]));
+    if ((m = /^\/clientes\/(\d+)$/.exec(camino))) return vistaCliente(Number(m[1]), params);
     if (camino === '/vendedores') return vistaVendedores();
     if (camino === '/vendedores/nuevo') return vistaVendedorForm();
+    if ((m = /^\/vendedores\/(\d+)$/.exec(camino))) return vistaVendedor(Number(m[1]), params);
     if (camino === '/finanzas') return vistaFinanzas();
     if (camino === '/contabilidad') return vistaContabilidad(params);
     if (camino === '/conciliacion') return vistaConciliacion(params);
@@ -27484,6 +27753,7 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
     if (camino === '/devoluciones') return vistaDevoluciones();
     if (camino === '/notas') return vistaNotas(params);
     if (camino === '/proveedores') return vistaProveedores();
+    if ((m = /^\/proveedores\/(\d+)$/.exec(camino))) return vistaProveedor(Number(m[1]));
     if (camino === '/relaciones') {
       if (params.get('mes')) mesRelacion = params.get('mes');
       return vistaRelaciones(params);
@@ -27723,11 +27993,11 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
       cotizaciones: vistaCotizaciones, cotizacion: vistaCotizacion, cotizacionNueva: vistaCotizacionNueva,
       backorders: vistaBackorders, gps: vistaGps,
       backordersProveedores: vistaBackordersProveedores, venta: vistaVenta, documentoVenta: vistaDocumentoVenta, modulos: vistaModulos,
-      cobranza: vistaCobranza, reporteLlamadas: vistaReporteLlamadas, cobranzaCliente: vistaCobranzaCliente, inventario: vistaInventario, clientes: vistaClientes,      cliente: vistaCliente, ajustes: vistaAjustes, vendedores: vistaVendedores,
+      cobranza: vistaCobranza, reporteLlamadas: vistaReporteLlamadas, cobranzaCliente: vistaCobranzaCliente, inventario: vistaInventario, clientes: vistaClientes,      cliente: vistaCliente, ajustes: vistaAjustes, vendedores: vistaVendedores, vendedor: vistaVendedor,
       finanzas: vistaFinanzas, gastos: vistaGastos, compras: vistaCompras, documentoCompra: vistaDocumentoCompra, reportes: vistaReportes, gerencia: vistaGerencia,
       porPagar: vistaPorPagar,
       caja: vistaCaja, devoluciones: vistaDevoluciones, notas: vistaNotas, visitas: vistaVisitas,
-      reporteVendedores: vistaReporteVendedores, portal: vistaPortal, proveedores: vistaProveedores,
+      reporteVendedores: vistaReporteVendedores, portal: vistaPortal, proveedores: vistaProveedores, proveedor: vistaProveedor,
       relaciones: vistaRelaciones, asistente: vistaAsistente, nomina: vistaNomina, carga: vistaCarga,
       libroVentas: function () { return vistaLibro('ventas'); },
       libroCompras: function () { return vistaLibro('compras'); },
