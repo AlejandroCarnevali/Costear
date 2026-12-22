@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="1080" height="1080" role="img" aria-label="Costear">
+  <defs>
+    <linearGradient id="navy" x1="6" y1="4" x2="58" y2="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0c2230"/>
+      <stop offset="0.55" stop-color="#06151f"/>
+      <stop offset="1" stop-color="#020a10"/>
+    </linearGradient>
+    <radialGradient id="resplandor" cx="47" cy="14" r="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1b8d73" stop-opacity="0.42"/>
+      <stop offset="0.48" stop-color="#0e5c4c" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#0e5c4c" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="resplandor2" cx="12" cy="55" r="36" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0c5e50" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="#0c5e50" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="costearG" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#11947c"/>
+      <stop offset="0.55" stop-color="#0b6b59"/>
+      <stop offset="1" stop-color="#073f36"/>
+    </linearGradient>
+    <filter id="sombraLogo" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="1.25" stdDeviation="1.4" flood-color="#000806" flood-opacity="0.65"/>
+    </filter>
+  </defs>
+
+  <rect width="64" height="64" fill="url(#navy)"/>
+  <rect width="64" height="64" fill="url(#resplandor)"/>
+  <rect width="64" height="64" fill="url(#resplandor2)"/>
+
+  <!-- Logotipo oficial de Costear, con margen suficiente para el recorte circular. -->
+  <g transform="translate(8.96 8.96) scale(0.72)" filter="url(#sombraLogo)">
+    <rect x="3" y="3" width="58" height="58" rx="17" fill="url(#costearG)"/>
+    <rect x="3" y="3" width="58" height="58" rx="17" fill="none" stroke="#8ff0d9" stroke-opacity="0.28"/>
+    <path d="M42 21.5a15.5 15.5 0 1 0 0 21" fill="none" stroke="#ffffff" stroke-width="5.2" stroke-linecap="round"/>
+    <path d="M37 40v4M42 35.5v8.5M47 31v13" stroke="#f3d18a" stroke-width="3" stroke-linecap="round"/>
+  </g>
+</svg>

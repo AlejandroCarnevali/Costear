@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Generador del video · Costear Agrícola 2.0</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #041815; color: #e9fbf5; font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
+  .panel { max-width: 1280px; margin: 0 auto; padding: 18px 20px 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
+  .panel h1 { margin: 0; font-size: 19px; letter-spacing: -.2px; }
+  .panel p { margin: 0; color: #a8cfc2; font-size: 13px; }
+  .panel button { background: linear-gradient(135deg, #2dd4ab, #0e9b7e); color: #04211c; border: 0; border-radius: 11px; padding: 10px 18px; font: 700 15px "Segoe UI", sans-serif; cursor: pointer; }
+  .panel button:disabled { opacity: .55; cursor: wait; }
+  #estado { font-weight: 650; color: #8fe8d4; }
+  #lienzo { display: block; width: 100%; max-width: 1280px; height: auto; margin: 0 auto 14px; background: #041815; }
+  body.grabando #lienzo { outline: 2px solid rgba(45, 212, 171, .55); }
+</style>
+</head>
+<body>
+<div class="panel">
+  <h1>Costear Agrícola 2.0 · Generador del video</h1>
+  <button id="iniciar" type="button">Generar video</button>
+  <p id="estado">Preparando…</p>
+</div>
+<canvas id="lienzo" width="1600" height="900"></canvas>
+<script>
+(() => {
+  const W = 1600, H = 900;
+  const params = new URLSearchParams(location.search);
+  const timelineUrl = params.get('timeline') || 'timeline.json';
+  const uploadName = params.get('upload') || 'Costear-Agricola-2.0-Video-explicativo.mp4';
+  const boton = document.getElementById('iniciar');
+  const estado = document.getElementById('estado');
+  const lienzo = document.getElementById('lienzo');
+  const ctx = lienzo.getContext('2d', { alpha: false });
+  const MIME = 'video/mp4;codecs=avc1.42E01E,mp4a.40.2';
+  let timeline, imagenes, audioBytes, grabando = false;
+
+  async function registrar(mensaje) {
+    console.log(mensaje);
+    try {
+      await fetch('/log', { method: 'POST', body: String(mensaje) });
+    } catch (_) { /* la bitácora es opcional */ }
+  }
+  function ponerEstado(texto) { estado.textContent = texto; }
+
+  function cargarImagen(ruta) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error('No se pudo cargar ' + ruta));
+      img.src = ruta;
+    });
+  }
+
+  function localizar(t) {
+    let i = 0;
+    while (i + 1 < timeline.slides.length && t >= timeline.slides[i + 1].inicio) i++;
+    return i;
+  }
+
+  function dibujar(t) {
+    const slides = timeline.slides;
+    const i = localizar(t);
+    const s = slides[i];
+    const local = t - s.inicio;
+    ctx.fillStyle = '#041815';
+    ctx.fillRect(0, 0, W, H);
+    let alfa = 1;
+    if (i > 0 && local < 0.55) {
+      ctx.globalAlpha = 1;
+      ctx.drawImage(imagenes[i - 1], 0, 0, W, H);
+      alfa = Math.max(0, local / 0.55);
+    }
+    ctx.globalAlpha = alfa;
+    ctx.drawImage(imagenes[i], 0, 0, W, H);
+    ctx.globalAlpha = 1;
+    // Barra de avance muy discreta en el borde inferior.
+    const total = Math.max(0.001, timeline.total);
+    const p = Math.min(1, Math.max(0, t / total));
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    ctx.fillRect(0, H - 6, W, 6);
+    ctx.fillStyle = '#2dd4ab';
+    ctx.fillRect(0, H - 6, Math.round(W * p), 6);
+  }
+
+  async function preparar() {
+    const respuesta = await fetch(timelineUrl, { cache: 'no-store' });
+    if (!respuesta.ok) throw new Error('No se pudo leer la línea de tiempo.');
+    timeline = await respuesta.json();
+    imagenes = await Promise.all(timeline.slides.map((s) => cargarImagen(s.imagen)));
+    const audioResp = await fetch(timeline.audioMaestro, { cache: 'no-store' });
+    if (!audioResp.ok) throw new Error('No se pudo leer la narración.');
+    audioBytes = await audioResp.arrayBuffer();
+    dibujar(0);
+    ponerEstado('Listo · ' + timeline.slides.length + ' pantallas · ' + timeline.total.toFixed(1) + ' s');
+    await registrar('Página lista. Formato MP4 soportado: ' + MediaRecorder.isTypeSupported(MIME));
+  }
+
+  function tamanoLegible(bytes) {
+    if (bytes > 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+    return Math.round(bytes / 1024) + ' KB';
+  }
+
+  async function iniciar() {
+    if (grabando) return;
+    grabando = true;
+    boton.disabled = true;
+    document.body.classList.add('grabando');
+    let rec, audioCtx, fuente, flujoAudio;
+    try {
+      if (!window.MediaRecorder || !MediaRecorder.isTypeSupported(MIME)) {
+        throw new Error('Este navegador no permite grabar MP4 con H.264/AAC.');
+      }
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      await audioCtx.resume();
+      const audioBuffer = await audioCtx.decodeAudioData(audioBytes.slice(0));
+      flujoAudio = audioCtx.createMediaStreamDestination();
+      fuente = audioCtx.createBufferSource();
+      fuente.buffer = audioBuffer;
+      fuente.connect(flujoAudio);
+      const flujoVideo = lienzo.captureStream(30);
+      const flujo = new MediaStream([...flujoVideo.getVideoTracks(), ...flujoAudio.stream.getAudioTracks()]);
+      rec = new MediaRecorder(flujo, { mimeType: MIME, videoBitsPerSecond: 3500000, audioBitsPerSecond: 128000 });
+      const partes = [];
+      rec.ondataavailable = (e) => { if (e.data && e.data.size) partes.push(e.data); };
+      rec.onerror = (e) => { registrar('MediaRecorder error: ' + (e.error && e.error.message ? e.error.message : 'desconocido')); };
+      rec.onstop = async () => {
+        try {
+          const blob = new Blob(partes, { type: MIME });
+          ponerEstado('Subiendo video… ' + tamanoLegible(blob.size));
+          await registrar('Grabación terminada. Bytes: ' + blob.size + ' · tipo: ' + blob.type);
+          const resp = await fetch('/upload?name=' + encodeURIComponent(uploadName), { method: 'POST', headers: { 'Content-Type': 'video/mp4' }, body: blob });
+          const info = await resp.json();
+          if (!resp.ok || !info.ok) throw new Error(info.error || ('HTTP ' + resp.status));
+          ponerEstado('Video completo · ' + info.archivo + ' · ' + tamanoLegible(info.bytes));
+          document.documentElement.dataset.completo = '1';
+          await registrar('SUBIDA OK: ' + info.archivo + ' · ' + info.bytes + ' bytes');
+        } catch (e) {
+          ponerEstado('Error al subir: ' + e.message);
+          await registrar('ERROR subida: ' + e.message);
+        } finally {
+          grabando = false;
+          boton.disabled = false;
+          document.body.classList.remove('grabando');
+          try { audioCtx.close(); } catch (_) { /* nada */ }
+        }
+      };
+      rec.start(1000);
+      const arranque = audioCtx.currentTime + 0.2;
+      fuente.start(arranque);
+      ponerEstado('Grabando… ' + timeline.total.toFixed(0) + ' s');
+      await registrar('Inicio de grabación. MIME: ' + MIME + ' · audio: ' + audioBuffer.duration.toFixed(2) + ' s');
+      const tick = () => {
+        if (!grabando) return;
+        const t = audioCtx.currentTime - arranque;
+        if (t >= timeline.total) {
+          dibujar(timeline.total);
+          try { rec.stop(); } catch (_) { /* nada */ }
+          try { fuente.stop(); } catch (_) { /* nada */ }
+          return;
+        }
+        dibujar(Math.max(0, t));
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    } catch (e) {
+      ponerEstado('Error: ' + e.message);
+      grabando = false;
+      boton.disabled = false;
+      document.body.classList.remove('grabando');
+      await registrar('ERROR: ' + e.message);
+      try { if (audioCtx) await audioCtx.close(); } catch (_) { /* nada */ }
+    }
+  }
+
+  boton.disabled = true;
+  preparar().then(() => {
+    boton.disabled = false;
+    boton.addEventListener('click', iniciar, { once: true });
+  }).catch(async (e) => {
+    ponerEstado('Error de carga: ' + e.message);
+    await registrar('ERROR carga: ' + e.message);
+  });
+})();
+</script>
+</body>
+</html>

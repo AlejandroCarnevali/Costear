@@ -1,0 +1,328 @@
+{
+  "formato": {
+    "ancho": 1080,
+    "alto": 1920,
+    "cuadrosPorSegundo": 30
+  },
+  "reels": [
+    {
+      "id": 1,
+      "slug": "costo-margen",
+      "titulo": "Costo real, margen y precio",
+      "acento": "#f472b6",
+      "acento2": "#2dd4ab",
+      "audioOffset": 0,
+      "portadaT": 2.2,
+      "escenas": [
+        {
+          "dur": 4.5,
+          "kicker": "COSTOS REALES",
+          "titulo": "¿Sabes cuánto ganas\ncon cada *producto*?",
+          "subtitulo": "Costos, margen y precio sugerido en una sola vista.",
+          "imagen": "assets/costeo.png",
+          "pills": ["Margen 30,2%", "CIF incluido", "Precio sugerido"]
+        },
+        {
+          "dur": 6.0,
+          "kicker": "COSTO UNITARIO",
+          "titulo": "Materiales,\nmano de obra y *CIF*.",
+          "subtitulo": "El costo real del lote, sin números sueltos.",
+          "imagen": "assets/receta-costos.png",
+          "pills": ["Materiales y bases", "Mano de obra", "CIF prorrateado"]
+        },
+        {
+          "dur": 5.8,
+          "kicker": "PRECIO Y MARGEN",
+          "titulo": "Deja de adivinar\nel *precio*.",
+          "subtitulo": "Mira el margen real, la utilidad y el precio sugerido.",
+          "imagen": "assets/receta-simulador.png",
+          "pills": ["Costo $3,64", "Margen 25,6%", "Sugerido $5,20"]
+        },
+        {
+          "tipo": "cierre",
+          "dur": 4.2
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "slug": "productos-base",
+      "titulo": "Productos base en materia prima",
+      "acento": "#34d399",
+      "acento2": "#f3d18a",
+      "audioOffset": 20,
+      "portadaT": 2.2,
+      "escenas": [
+        {
+          "dur": 4.6,
+          "kicker": "PRODUCTOS BASE",
+          "titulo": "Tus productos base\nson *materia prima*.",
+          "subtitulo": "Materia prima, insumos, empaques y etiquetas, en orden.",
+          "imagen": "assets/receta-grupos.png",
+          "pills": ["Producto base", "Materia prima", "CIF"]
+        },
+        {
+          "dur": 6.0,
+          "kicker": "PRODUCCIÓN",
+          "titulo": "Cada base consume\nsus *materias primas*.",
+          "subtitulo": "Y cada vez que la usas, se descuenta su stock de terminados.",
+          "imagen": "assets/produccion.png",
+          "pills": ["Consume base", "Kardex", "Costo real"]
+        },
+        {
+          "dur": 5.4,
+          "kicker": "INVENTARIO",
+          "titulo": "También está\nen *inventario*.",
+          "subtitulo": "Existencia, costo, receta, producción y kardex del producto base.",
+          "imagen": "assets/inventario-bases.png",
+          "pills": ["Stock actualizado", "Costo promedio", "Kardex"]
+        },
+        {
+          "tipo": "cierre",
+          "dur": 4.2
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "slug": "inventario-unico",
+      "titulo": "Un solo inventario",
+      "acento": "#fbbf24",
+      "acento2": "#2dd4ab",
+      "audioOffset": 8,
+      "portadaT": 2.1,
+      "escenas": [
+        {
+          "dur": 4.2,
+          "kicker": "INVENTARIO",
+          "titulo": "Un solo inventario,\ntodo el *kardex*.",
+          "subtitulo": "Insumos y almacén de producción en una sola ficha.",
+          "imagen": "assets/inventario.png",
+          "pills": ["Busca y edita", "Stock y valor", "Kardex"]
+        },
+        {
+          "dur": 6.0,
+          "kicker": "PRODUCTOS BASE",
+          "titulo": "Tus bases también\nestán en *materia prima*.",
+          "subtitulo": "Con existencia, costo y acceso a receta, producción y kardex.",
+          "imagen": "assets/inventario-bases.png",
+          "pills": ["Base disponible", "Stock", "Receta y kardex"]
+        },
+        {
+          "dur": 5.4,
+          "kicker": "MOVIMIENTOS",
+          "titulo": "Cada entrada y salida\ndeja *rastro*.",
+          "subtitulo": "Entradas, salidas, ajustes y consumos con su referencia.",
+          "imagen": "assets/inventario-kardex.png",
+          "pills": ["Entradas", "Salidas", "Ajustes"]
+        },
+        {
+          "tipo": "cierre",
+          "dur": 4.2
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "slug": "cif-sin-misterio",
+      "titulo": "CIF sin misterio",
+      "acento": "#60a5fa",
+      "acento2": "#2dd4ab",
+      "audioOffset": 36,
+      "portadaT": 2.2,
+      "escenas": [
+        {
+          "dur": 4.6,
+          "kicker": "CIF",
+          "titulo": "CIF: lo que no se ve,\n*también cuesta*.",
+          "subtitulo": "Costos indirectos de fabricación, explicados en una ficha.",
+          "imagen": "assets/cif-composicion.png",
+          "pills": ["CIF del mes", "CIF por hora", "Por producto"]
+        },
+        {
+          "dur": 6.0,
+          "kicker": "CIF POR PRODUCTO",
+          "titulo": "Cada producto ve\nsu *CIF*.",
+          "subtitulo": "CIF por tiempo, adicional del lote, CIF del lote y por unidad.",
+          "imagen": "assets/cif-productos.png",
+          "pills": ["Por tiempo", "Adicional", "Por unidad"]
+        },
+        {
+          "dur": 5.4,
+          "kicker": "CONFIGURACIÓN",
+          "titulo": "Tú decides qué\nentra al *CIF*.",
+          "subtitulo": "CIF manual, horas, gastos operativos, nómina y depreciación.",
+          "imagen": "assets/cif-config.png",
+          "pills": ["CIF manual", "Gastos", "Nómina"]
+        },
+        {
+          "tipo": "cierre",
+          "dur": 4.2
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "slug": "todo-en-una-pantalla",
+      "titulo": "Todo en una pantalla",
+      "acento": "#2dd4ab",
+      "acento2": "#f3d18a",
+      "audioOffset": 44,
+      "portadaT": 2.2,
+      "escenas": [
+        {
+          "dur": 4.6,
+          "kicker": "COSTEAR",
+          "titulo": "Tu negocio no cabe\nen *hojas de cálculo*.",
+          "subtitulo": "Compras, inventario, costos, producción, ventas y contabilidad.",
+          "imagen": "assets/panel.png",
+          "pills": ["26 módulos", "9 áreas", "1 pantalla"]
+        },
+        {
+          "dur": 5.8,
+          "kicker": "CONECTADO",
+          "titulo": "Cada área\nalimenta a la *otra*.",
+          "subtitulo": "Lo que compras entra a inventario; lo que vendes llega a cartera y contabilidad.",
+          "imagen": "assets/inventario-mercancia.png",
+          "pills": ["Compras", "Inventario", "Ventas"]
+        },
+        {
+          "dur": 5.8,
+          "kicker": "DEL COSTO AL BALANCE",
+          "titulo": "Del costo\nal *balance*.",
+          "subtitulo": "Costos, CIF y producción alimentan resultados y asientos automáticos.",
+          "imagen": "assets/contabilidad.png",
+          "pills": ["Asientos automáticos", "Débito = crédito", "Resultados"]
+        },
+        {
+          "tipo": "cierre",
+          "dur": 4.2
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "slug": "menu-4d",
+      "titulo": "Menú 4D",
+      "acento": "#38bdf8",
+      "acento2": "#2dd4ab",
+      "audioOffset": 56,
+      "portadaT": 2.2,
+      "escenas": [
+        {
+          "dur": 4.6,
+          "kicker": "NUEVO MENÚ",
+          "titulo": "Tu Costear,\nen *4D*.",
+          "subtitulo": "Áreas con color, relieve y sombra en cuatro planos.",
+          "imagen": "assets/menu-4d.png",
+          "pills": ["Color por área", "Relieve 4D", "Menú vivo"]
+        },
+        {
+          "dur": 5.8,
+          "kicker": "POR ÁREA",
+          "titulo": "Cada bloque\ntiene su *identidad*.",
+          "subtitulo": "Comercial, almacén, costos, finanzas, impuestos y sistema con su acento propio.",
+          "imagen": "assets/menu-4d-sistema.png",
+          "pills": ["Comercial", "Costos", "Finanzas", "Sistema"]
+        },
+        {
+          "dur": 5.8,
+          "kicker": "DESPLEGABLE",
+          "titulo": "Abre lo que\n*necesitas*.",
+          "subtitulo": "Cada grupo se despliega; el módulo activo se eleva y el menú se adapta.",
+          "imagen": "assets/panel-4d.png",
+          "pills": ["Abre y cierra", "Módulo activo", "Todo a un clic"]
+        },
+        {
+          "tipo": "cierre",
+          "dur": 4.2
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "slug": "a-tu-medida",
+      "titulo": "A tu medida",
+      "acento": "#34d399",
+      "acento2": "#f3d18a",
+      "audioOffset": 18,
+      "portadaT": 2.2,
+      "escenas": [
+        {
+          "dur": 4.6,
+          "kicker": "LICENCIA MODULAR",
+          "titulo": "Activa solo\nlo que *usas*.",
+          "subtitulo": "Módulos y áreas internas se encienden o apagan por separado.",
+          "imagen": "assets/modulos.png",
+          "pills": ["26 módulos", "52 áreas", "Sin borrar datos"]
+        },
+        {
+          "dur": 5.8,
+          "kicker": "ÁREAS INTERNAS",
+          "titulo": "Cada pantalla,\n*por separado*.",
+          "subtitulo": "En Costos puedes apagar Recetas, CIF o Inventario sin apagar el módulo.",
+          "imagen": "assets/modulos-costos.png",
+          "pills": ["Costeo", "Recetas", "CIF", "Inventario"]
+        },
+        {
+          "dur": 5.8,
+          "kicker": "UN SOLO LENGUAJE",
+          "titulo": "Cada venta\nes un *pedido*.",
+          "subtitulo": "Gerencia, reportes y asistente hablan el mismo idioma: pedido.",
+          "imagen": "assets/gerencia-pedido.png",
+          "pills": ["Pedido del periodo", "Asistente", "Reportes"]
+        },
+        {
+          "tipo": "cierre",
+          "dur": 4.2
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "slug": "costear-agricola",
+      "titulo": "Costear Agrícola 2.0",
+      "acento": "#fbbf24",
+      "acento2": "#2dd4ab",
+      "audioOffset": 38,
+      "portadaT": 2.2,
+      "escenas": [
+        {
+          "dur": 4.6,
+          "kicker": "COSTEAR AGRÍCOLA",
+          "titulo": "Del surco\nal *margen*.",
+          "subtitulo": "Siembra, engorde y ordeño en un solo tablero.",
+          "imagen": "assets/agricola.png",
+          "pills": ["Fincas", "Costos", "Resultados"]
+        },
+        {
+          "dur": 5.8,
+          "kicker": "COSTO POR HECTÁREA",
+          "titulo": "Cada lote,\nsu *costo real*.",
+          "subtitulo": "Costo por hectárea, kilo y litro, precio de equilibrio y diagnóstico.",
+          "imagen": "assets/agricola-siembra.png",
+          "pills": ["Costo / ha", "Precio sugerido", "Rentabilidad"]
+        },
+        {
+          "dur": 5.8,
+          "kicker": "MENÚ 4D",
+          "titulo": "Tu finca,\n*bien organizada*.",
+          "subtitulo": "Áreas con color y módulos desplegables: abre solo lo que vas a usar.",
+          "imagen": "assets/agricola-menu.png",
+          "pills": ["4D", "Desplegable", "Móvil"]
+        },
+        {
+          "tipo": "cierre",
+          "dur": 4.2
+        }
+      ]
+    }
+  ],
+  "cierre": {
+    "kicker": "COSTEAR",
+    "titulo": "Sepa cuánto cuesta,\ncuánto cobrar y\n*cuánto gana*.",
+    "subtitulo": "Costos, ventas y gestión para pymes.",
+    "pills": ["26 módulos", "Datos en tu equipo", "Demo guiada"],
+    "cta": "Escríbenos para una demo"
+  }
+}

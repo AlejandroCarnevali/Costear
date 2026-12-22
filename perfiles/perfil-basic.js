@@ -1,0 +1,95 @@
+  // Perfil de la edición BASIC.
+  // La operación esencial: vender, comprar, cobrar y controlar inventario.
+  // No incluye Costos, Flota, Nómina ni Vendedores; esos módulos quedan
+  // bloqueados en esta edición y no se pueden encender desde la licencia.
+  const PERFIL = {
+    edicion: 'basic',
+    producto: 'Costear Basic',
+    subtitulo: 'Lo esencial para vender y cobrar',
+    giro: 'Comercio',
+    tagline: 'Venda, compre y cobre sin complicaciones.',
+    beneficios: [
+      'Facturas de contado y a crédito',
+      'Inventario, compras y proveedores al día',
+      'Caja con arqueo y libros de IVA listos',
+      'Sus datos quedan en su equipo',
+    ],
+    rolNuevo: 'cajero',
+    semilla_rng: 20261124,
+    roles: [
+      { id: 'admin', nombre: 'Administrador' },
+      { id: 'administracion', nombre: 'Administración' },
+      { id: 'cajero', nombre: 'Cajero' },
+      { id: 'almacen', nombre: 'Almacén' },
+    ],
+    matriz: {
+      'pedido.crear': ['admin', 'administracion'],
+      'pedido.estado': ['admin', 'administracion'],
+      'ventas': ['admin', 'administracion', 'cajero'],
+      'cobranza': ['admin', 'administracion'],
+      'catalogo': ['admin', 'administracion'],
+      'usuarios': ['admin'],
+      'modulos': ['admin'],
+      'pagos': ['admin'],
+      'tasa': ['admin', 'administracion'],
+      'iva': ['admin', 'administracion'],
+      'gastos.registrar': ['admin', 'administracion'],
+      'gastos.aprobar': ['admin'],
+      'gastos.pagar': ['admin', 'administracion'],
+      'presupuesto': ['admin', 'administracion'],
+      'compras': ['admin', 'administracion', 'almacen'],
+      'proveedores': ['admin', 'administracion', 'almacen'],
+      'caja': ['admin', 'administracion', 'cajero'],
+      'devoluciones': ['admin', 'administracion', 'cajero'],
+      'tareas': ['admin', 'administracion', 'cajero', 'almacen'],
+      'tareas.gestionar': ['admin', 'administracion'],
+      'mensajes': ['admin', 'administracion', 'cajero', 'almacen'],
+    },
+    nav: [
+      { grupo: 'Panel', items: [
+        { id: 'panel', ruta: '#/', etiqueta: 'Centro de control', icono: 'panel', modulo: 'panel' },
+        { id: 'tareas', ruta: '#/tareas', etiqueta: 'Tareas', icono: 'reloj', modulo: 'tareas' },
+        { id: 'mensajes', ruta: '#/mensajes', etiqueta: 'Mensajes', icono: 'documento', modulo: 'mensajes' },
+      ] },
+      { grupo: 'Comercial', items: [
+        { id: 'ventas', ruta: '#/ventas', etiqueta: 'Ventas', icono: 'documento', modulo: 'ventas' },
+        { id: 'pedidos', ruta: '#/pedidos', etiqueta: 'Pedidos', icono: 'pedidos', modulo: 'pedidos' },
+        { id: 'clientes', ruta: '#/clientes', etiqueta: 'Clientes', icono: 'clientes', modulo: 'clientes' },
+      ] },
+      { grupo: 'Almacén y logística', items: [
+        { id: 'inventario', ruta: '#/inventario', etiqueta: 'Inventario', icono: 'caja', modulo: 'inventario' },
+      ] },
+      { grupo: 'Administración y finanzas', items: [
+        { id: 'caja', ruta: '#/caja', etiqueta: 'Caja y POS', icono: 'caja', modulo: 'caja' },
+        { id: 'compras', ruta: '#/compras', etiqueta: 'Compras', icono: 'pedidos', modulo: 'compras' },
+        { id: 'proveedores', ruta: '#/proveedores', etiqueta: 'Proveedores', icono: 'equipo', modulo: 'proveedores' },
+        { id: 'cobranza', ruta: '#/cobranza', etiqueta: 'Cuentas por cobrar', icono: 'cobranza', modulo: 'cobranza' },
+        { id: 'devoluciones', ruta: '#/devoluciones', etiqueta: 'Devoluciones', icono: 'documento', modulo: 'devoluciones' },
+        { id: 'gastos', ruta: '#/gastos', etiqueta: 'Gastos', icono: 'documento', modulo: 'gastos' },
+        { id: 'finanzas', ruta: '#/finanzas', etiqueta: 'Finanzas', icono: 'dinero', modulo: 'finanzas' },
+      ] },
+      { grupo: 'Impuestos', items: [
+        { id: 'libro-ventas', ruta: '#/libro-ventas', etiqueta: 'Libro de ventas', icono: 'documento', modulo: 'libros' },
+        { id: 'libro-compras', ruta: '#/libro-compras', etiqueta: 'Libro de compras', icono: 'documento', modulo: 'libros' },
+      ] },
+      { grupo: 'Análisis', items: [
+        { id: 'gerencia', ruta: '#/gerencia', etiqueta: 'Gerencia', icono: 'grafico', modulo: 'reportes' },
+      { id: 'reportes', ruta: '#/reportes', etiqueta: 'Reportes', icono: 'grafico', modulo: 'reportes' },
+        { id: 'relaciones', ruta: '#/relaciones', etiqueta: 'Relaciones', icono: 'documento', modulo: 'relaciones' },
+      ] },
+      { grupo: 'Sistema', items: [
+        { id: 'carga', ruta: '#/carga', etiqueta: 'Carga masiva', icono: 'documento', modulo: 'carga' },
+        { id: 'conexiones', ruta: '#/conexiones', etiqueta: 'Conexiones', icono: 'equipo', modulo: 'panel', permiso: 'usuarios' },
+        { id: 'modulos', ruta: '#/modulos', etiqueta: 'Módulos', icono: 'ajustes', modulo: 'modulos' },
+        { id: 'suscripcion', ruta: '#/suscripcion', etiqueta: 'Suscripción', icono: 'dinero', modulo: 'suscripcion' },
+        { id: 'ajustes', ruta: '#/ajustes', etiqueta: 'Ajustes', icono: 'ajustes', modulo: 'ajustes' },
+      ] },
+    ],
+    bloqueados: ['vendedores', 'flota', 'nomina', 'costos'],
+    modulos: {
+      ventas: 1, pedidos: 1, clientes: 1, vendedores: 0, cobranza: 1, inventario: 1,
+      compras: 1, proveedores: 1, caja: 1, devoluciones: 1, finanzas: 1, gastos: 1,
+      libros: 1, reportes: 1, relaciones: 1, nomina: 0, flota: 0, carga: 1,
+      tareas: 1, mensajes: 1, costos: 0,
+    },
+  };

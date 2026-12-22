@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Video · Demo de Costear</title>
+<style>
+  :root{--fondo:#071c1a;--panel:#0c2b27;--tinta:#eafaf4;--tenue:#8fc4b4;--verde:#2dd4ab;--linea:#1c4a40}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1100px 600px at 50% -10%,#12463c,#071c1a 65%);color:var(--tinta);
+    font:15px/1.55 "Segoe UI",system-ui,sans-serif;min-height:100vh}
+  .envoltura{max-width:1200px;margin:0 auto;padding:24px 20px 54px}
+  header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+  .marca{display:flex;align-items:center;gap:12px}
+  .logo{width:48px;height:48px;border-radius:14px;background:linear-gradient(145deg,#0b3f3a,#0e6b59);
+    display:grid;place-items:center;color:#fff;font-weight:800;font-size:21px}
+  .marca strong{display:block;font-size:20px}
+  .marca small{color:var(--tenue);font-size:11.5px}
+  .pastilla{display:inline-flex;align-items:center;gap:7px;background:#123c33;color:#bff3e3;border:1px solid var(--linea);
+    border-radius:999px;padding:6px 12px;font-size:12px;font-weight:650}
+  h1{font-size:clamp(24px,3vw,34px);letter-spacing:-.7px;margin:8px 0 6px}
+  p.sub{color:var(--tenue);margin:0 0 16px;max-width:70ch}
+  .reproductor{background:#04110f;border:1px solid var(--linea);border-radius:20px;padding:10px;
+    box-shadow:0 30px 90px -30px #000}
+  video{display:block;width:100%;height:auto;border-radius:12px;background:#000}
+  .barra{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0 8px}
+  .btn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--linea);border-radius:11px;
+    padding:9px 15px;font:inherit;font-weight:650;color:var(--tinta);background:#0c2b27;text-decoration:none;cursor:pointer}
+  .btn--primario{background:linear-gradient(145deg,#2dd4ab,#0e9b7e);color:#04211c;border-color:transparent}
+  .rejilla{display:grid;grid-template-columns:1.4fr 1fr;gap:16px;margin-top:18px}
+  .panel{background:var(--panel);border:1px solid var(--linea);border-radius:16px;padding:18px}
+  .panel h2{font-size:15px;margin:0 0 10px}
+  .capitulos{list-style:none;margin:0;padding:0}
+  .capitulos li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px dashed #1c4a40;font-size:13px}
+  .capitulos span:first-child{color:var(--tenue);font-family:ui-monospace,Consolas,monospace;font-size:12px}
+  .nota{color:#6f9e91;font-size:11.5px;margin-top:14px}
+  .aviso{border:1px dashed #3c6b5c;background:#0a2722;color:#a8d8c8;border-radius:12px;padding:10px 13px;font-size:12px;margin-top:12px}
+  @media (max-width:860px){.rejilla{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="envoltura">
+  <header>
+    <div class="marca">
+      <div class="logo">C</div>
+      <div><strong>Costear</strong><small>Video explicativo · demo guiada</small></div>
+    </div>
+    <span class="pastilla">78 s · 1280 × 720 · WebM</span>
+  </header>
+
+  <h1>La demo, en menos de dos minutos</h1>
+  <p class="sub">Un recorrido por el flujo completo: requisición, compra, inventario, costos, producción,
+    ventas con factura electrónica y contabilidad. El video tiene textos en pantalla y música ambiental.</p>
+
+  <div class="reproductor">
+    <video id="video" controls preload="metadata" poster="poster.png" src="demo-costear.webm">
+      Tu navegador no puede reproducir el video. Usa Chrome o Edge.
+    </video>
+  </div>
+  <div class="barra">
+    <button class="btn btn--primario" type="button" onclick="document.getElementById('video').play()">Reproducir</button>
+    <a class="btn" href="demo-costear.webm" download>Descargar video</a>
+    <a class="btn" href="index.html">Volver a la demo</a>
+    <a class="btn" href="GUIA-DEMO.md" download>Guía de prueba</a>
+  </div>
+  <p class="nota" id="estado">Listo para reproducir.</p>
+  <div class="aviso">Si el navegador no reproduce WebM, ábrelo en Chrome o Edge. También está la guía
+    <a href="GUIA-DEMO.md" style="color:#7ff0d2">GUIA-DEMO.md</a> para probar cada módulo en vivo.</div>
+
+  <div class="rejilla">
+    <section class="panel">
+      <h2>Qué verás</h2>
+      <ul class="capitulos">
+        <li><span>0:00</span><span>Intro y datos de la demo</span></li>
+        <li><span>0:06</span><span>Abrir la demo y credenciales</span></li>
+        <li><span>0:14</span><span>Centro de control</span></li>
+        <li><span>0:22</span><span>Requisiciones</span></li>
+        <li><span>0:30</span><span>Compras e inventarios</span></li>
+        <li><span>0:38</span><span>Costos y CIF</span></li>
+        <li><span>0:46</span><span>Producción y calidad</span></li>
+        <li><span>0:54</span><span>Ventas y factura electrónica</span></li>
+        <li><span>1:02</span><span>Contabilidad gerencial</span></li>
+        <li><span>1:10</span><span>Cierre y guía</span></li>
+      </ul>
+    </section>
+    <section class="panel">
+      <h2>Cómo probarlo en vivo</h2>
+      <p style="color:var(--tenue);font-size:13px;margin:0 0 10px">El video muestra el recorrido; la demo
+        permite hacerlo con datos reales en el navegador.</p>
+      <ol style="margin:0;padding-left:18px;color:#c7e8dd;font-size:13px;line-height:1.8">
+        <li>Abre <code>abrir-demo.cmd</code>.</li>
+        <li>Entra con <code>demo@costear.test</code> / <code>demo1234</code>.</li>
+        <li>Sigue el checklist de 64 puntos.</li>
+        <li>Genera la nómina: es la primera acción interactiva.</li>
+      </ol>
+      <p class="nota">Video generado con las capturas de la demo y música ambiental. Sin locución;
+        el guion completo está en <a href="GUION-VIDEO.md" style="color:#7ff0d2">GUION-VIDEO.md</a>.</p>
+    </section>
+  </div>
+
+  <p class="nota">Costear · Demo guiada · Alejandro Carnevali · © 2026 · Todos los derechos reservados</p>
+</div>
+<script>
+  var v = document.getElementById('video');
+  var estado = document.getElementById('estado');
+  v.addEventListener('loadedmetadata', function () {
+    estado.textContent = 'Video listo · ' + v.duration.toFixed(1) + ' s · ' + v.videoWidth + '×' + v.videoHeight;
+  });
+  v.addEventListener('timeupdate', function () {
+    estado.textContent = 'Reproduciendo ' + v.currentTime.toFixed(1) + ' s de ' + v.duration.toFixed(1) + ' s';
+  });
+  v.addEventListener('ended', function () { estado.textContent = 'Fin del video.'; });
+  v.addEventListener('error', function () {
+    estado.textContent = 'No se pudo cargar el video. Use Chrome o Edge.';
+  });
+</script>
+</body>
+</html>

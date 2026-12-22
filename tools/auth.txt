@@ -1,0 +1,291 @@
+  // ---------------------------------------------------------- cuentas y acceso
+
+  const SHA_K = [
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+  ];
+
+  /** SHA-256 síncrono: funciona en file:// donde crypto.subtle no existe. */
+  function sha256(texto) {
+    const datos = new TextEncoder().encode(String(texto));
+    const bits = datos.length * 8;
+    const largo = (((datos.length + 8) >> 6) + 1) * 64;
+    const bloque = new Uint8Array(largo);
+    bloque.set(datos);
+    bloque[datos.length] = 0x80;
+    const vista = new DataView(bloque.buffer);
+    vista.setUint32(largo - 8, Math.floor(bits / 4294967296));
+    vista.setUint32(largo - 4, bits >>> 0);
+
+    const H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+      0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    const w = new Uint32Array(64);
+    const rotr = function (x, n) { return (x >>> n) | (x << (32 - n)); };
+
+    for (let i = 0; i < largo; i += 64) {
+      for (let t = 0; t < 16; t++) w[t] = vista.getUint32(i + t * 4);
+      for (let t = 16; t < 64; t++) {
+        const s0 = rotr(w[t - 15], 7) ^ rotr(w[t - 15], 18) ^ (w[t - 15] >>> 3);
+        const s1 = rotr(w[t - 2], 17) ^ rotr(w[t - 2], 19) ^ (w[t - 2] >>> 10);
+        w[t] = (w[t - 16] + s0 + w[t - 7] + s1) >>> 0;
+      }
+      let a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+      for (let t = 0; t < 64; t++) {
+        const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+        const ch = (e & f) ^ (~e & g);
+        const t1 = (h + S1 + ch + SHA_K[t] + w[t]) >>> 0;
+        const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+        const maj = (a & b) ^ (a & c) ^ (b & c);
+        const t2 = (S0 + maj) >>> 0;
+        h = g; g = f; f = e; e = (d + t1) >>> 0;
+        d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+      }
+      H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+      H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+    }
+    return H.map(function (x) { return x.toString(16).padStart(8, '0'); }).join('');
+  }
+
+  const hashClave = (clave, salt) => sha256(salt + '|' + clave);
+  const saltNuevo = () => String(Date.now()) + Math.random().toString(36).slice(2, 10);
+
+  function cuentaActual() {
+    if (!estado.sesion) return null;
+    return estado.cuentas.filter(function (c) { return c.id === estado.sesion.cuenta_id; })[0] || null;
+  }
+
+  function sesionActiva() {
+    return !!(estado.sesion && cuentaActual());
+  }
+
+  const PLANES = {
+    basico: { nombre: 'Básico', precio: 19, usuarios: 1 },
+    profesional: { nombre: 'Profesional', precio: 39, usuarios: 5 },
+    empresa: { nombre: 'Empresa', precio: 79, usuarios: 999 },
+  };
+
+  function planDe(cuenta) {
+    return PLANES[(cuenta && cuenta.plan) || 'profesional'] || PLANES.profesional;
+  }
+
+  function suscripcionVencida() {
+    if (!estado.suscripcion) return false;
+    return estado.suscripcion.vence < estado.hoy;
+  }
+
+  function registrarCuenta(datos) {
+    const nombre = String(datos.nombre || '').trim();
+    const email = String(datos.email || '').trim().toLowerCase();
+    const clave = String(datos.clave || '');
+    const confirmar = String(datos.confirmar || '');
+    const pregunta = String(datos.pregunta || '').trim();
+    const respuesta = String(datos.respuesta || '').trim();
+
+    if (nombre.length < 3) return fallo('Escriba su nombre completo');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return fallo('El correo no es válido');
+    if (estado.cuentas.some(function (c) { return c.email === email; })) return fallo('Ese correo ya tiene una cuenta');
+    if (clave.length < 6) return fallo('La contraseña debe tener al menos 6 caracteres');
+    if (clave !== confirmar) return fallo('Las contraseñas no coinciden');
+    if (!pregunta || respuesta.length < 2) return fallo('La pregunta de recuperación es obligatoria');
+
+    const salt = saltNuevo();
+    const id = siguienteId('cuentas');
+    const primera = estado.cuentas.length === 0;
+    const plan = ['basico', 'profesional', 'empresa'].indexOf(datos.plan) >= 0 ? datos.plan : 'profesional';
+
+    estado.cuentas.push({
+      id: id, nombre: nombre, email: email, salt: salt, hash: hashClave(clave, salt),
+      rol: primera ? 'admin' : 'vendedor', activo: 1, creado: estado.hoy, plan: plan,
+      pregunta: pregunta, respuesta: hashClave(respuesta.toLowerCase(), salt),
+    });
+
+    estado.sesion = { cuenta_id: id, desde: estado.hoy };
+    estado.rol = primera ? 'admin' : 'vendedor';
+    estado.suscripcion = {
+      plan: plan, estado: 'prueba', desde: estado.hoy,
+      vence: sumarDias(estado.hoy, 14), titular: email,
+    };
+
+    registrar('cuenta.creada', 'cuenta', id, email);
+    guardar(estado);
+    return exito({ id: id });
+  }
+
+  function entrarSistema(datos) {
+    const email = String(datos.email || '').trim().toLowerCase();
+    const clave = String(datos.clave || '');
+    if (!email || !clave) return fallo('Escriba su correo y contraseña');
+
+    const cuenta = estado.cuentas.filter(function (c) { return c.email === email; })[0];
+    if (!cuenta || cuenta.activo === 0) return fallo('Correo o contraseña incorrectos');
+    if (cuenta.hash !== hashClave(clave, cuenta.salt)) return fallo('Correo o contraseña incorrectos');
+
+    estado.sesion = { cuenta_id: cuenta.id, desde: estado.hoy };
+    estado.rol = cuenta.rol;
+    registrar('sesion.iniciada', 'cuenta', cuenta.id, cuenta.email);
+    guardar(estado);
+    return exito({ rol: cuenta.rol });
+  }
+
+  function salirSistema() {
+    if (estado.sesion) registrar('sesion.cerrada', 'cuenta', estado.sesion.cuenta_id, 'Cierre de sesión');
+    estado.sesion = null;
+    guardar(estado);
+    return exito({});
+  }
+
+  function recuperarClave(datos) {
+    const email = String(datos.email || '').trim().toLowerCase();
+    const respuesta = String(datos.respuesta || '').trim().toLowerCase();
+    const nueva = String(datos.nueva || '');
+    const confirmar = String(datos.confirmar || '');
+
+    const cuenta = estado.cuentas.filter(function (c) { return c.email === email; })[0];
+    if (!cuenta) return fallo('No existe una cuenta con ese correo');
+    if (cuenta.respuesta !== hashClave(respuesta, cuenta.salt)) return fallo('La respuesta no es correcta');
+    if (nueva.length < 6) return fallo('La nueva contraseña debe tener al menos 6 caracteres');
+    if (nueva !== confirmar) return fallo('Las contraseñas no coinciden');
+
+    cuenta.salt = saltNuevo();
+    cuenta.hash = hashClave(nueva, cuenta.salt);
+    registrar('clave.recuperada', 'cuenta', cuenta.id, cuenta.email);
+    guardar(estado);
+    return exito({});
+  }
+
+  function activarPlan(cual) {
+    const no = permiso('tasa');
+    if (no) return fallo(no);
+    const cuenta = cuentaActual();
+    if (!cuenta) return fallo('Sesión no válida');
+    const plan = PLANES[cual] ? cual : 'profesional';
+    cuenta.plan = plan;
+    estado.suscripcion = {
+      plan: plan, estado: 'activa', desde: estado.hoy,
+      vence: sumarDias(estado.hoy, 30), titular: cuenta.email,
+    };
+    registrar('suscripcion.activada', 'cuenta', cuenta.id, plan);
+    guardar(estado);
+    return exito({ plan: plan });
+  }
+
+  function avisoSuscripcion() {
+    if (!estado.suscripcion) return '';
+    const dias = Math.max(0, Math.round((new Date(estado.suscripcion.vence) - new Date(estado.hoy)) / 86400000));
+    if (suscripcionVencida()) return 'Su suscripción venció. Actívela para seguir facturando.';
+    if (estado.suscripcion.estado === 'prueba' && dias <= 3) return 'Su prueba termina en ' + dias + ' día(s).';
+    return '';
+  }
+
+  // --- pantallas públicas
+
+  function marcoPublico(titulo, subtitulo, cuerpo, pie) {
+    return '<div class="auth">' +
+      '<div class="auth__lado">' +
+        '<a class="auth__marca" href="index.html">' +
+          '<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="ag" x1="0" y1="0" x2="1" y2="1">' +
+          '<stop offset="0" stop-color="#7c6cf5"/><stop offset=".55" stop-color="#4f46e5"/><stop offset="1" stop-color="#312e81"/>' +
+          '</linearGradient></defs><rect x="2" y="2" width="60" height="60" rx="17" fill="url(#ag)"/>' +
+          '<circle cx="32" cy="32" r="17" fill="none" stroke="#fff" stroke-width="2.6"/>' +
+          '<g stroke="#fff" stroke-width="2.6" stroke-linecap="round"><line x1="32" y1="15" x2="32" y2="49"/>' +
+          '<line x1="15" y1="32" x2="49" y2="32"/><line x1="20" y1="20" x2="44" y2="44"/>' +
+          '<line x1="44" y1="20" x2="20" y2="44"/></g><circle cx="32" cy="32" r="5.2" fill="#fff"/>' +
+          '<circle cx="32" cy="32" r="2.1" fill="#4f46e5"/></svg> Timón</a>' +
+        '<h2>El control de su distribuidora, en una sola pantalla.</h2>' +
+        '<ul><li>Ventas, cartera e inventario en tiempo real</li><li>Libros de IVA e ISLR listos</li>' +
+        '<li>Nómina con IVSS, RPE, FAOV e INCES</li><li>Sus datos quedan en su equipo</li></ul>' +
+      '</div>' +
+      '<div class="auth__panel"><div class="auth__caja">' +
+        '<h1>' + esc(titulo) + '</h1><p class="tenue">' + esc(subtitulo) + '</p>' +
+        cuerpo + '<div class="auth__pie">' + pie + '</div>' +
+      '</div></div></div>';
+  }
+
+  function vistaEntrar() {
+    return marcoPublico('Entrar a Timón', 'Use su correo y contraseña.',
+      '<form data-form="entrar">' +
+        '<label class="campo"><span>Correo</span><input type="email" name="email" required autocomplete="username"></label>' +
+        '<label class="campo"><span>Contraseña</span><input type="password" name="clave" required autocomplete="current-password"></label>' +
+        '<div class="acciones-form"><button class="btn btn--primario" type="submit" style="width:100%">Entrar</button></div>' +
+      '</form>',
+      '<a href="#/registro">Crear una cuenta</a> · <a href="#/recuperar">Olvidé mi contraseña</a> · <a href="index.html">Inicio</a>');
+  }
+
+  function vistaRegistro() {
+    return marcoPublico('Crear cuenta', 'El primer usuario queda como administrador.',
+      '<form data-form="registro">' +
+        '<label class="campo"><span>Nombre completo</span><input name="nombre" required></label>' +
+        '<label class="campo"><span>Correo</span><input type="email" name="email" required autocomplete="username"></label>' +
+        '<div class="rejilla rejilla--2">' +
+          '<label class="campo"><span>Contraseña</span><input type="password" name="clave" required minlength="6" autocomplete="new-password"></label>' +
+          '<label class="campo"><span>Repetir contraseña</span><input type="password" name="confirmar" required autocomplete="new-password"></label>' +
+        '</div>' +
+        '<label class="campo"><span>Plan</span><select name="plan">' +
+          '<option value="basico">Básico · $19/mes</option>' +
+          '<option value="profesional" selected>Profesional · $39/mes</option>' +
+          '<option value="empresa">Empresa · $79/mes</option>' +
+        '</select></label>' +
+        '<label class="campo"><span>Pregunta de recuperación</span>' +
+          '<input name="pregunta" required placeholder="¿Cuál es el nombre de su primera empresa?"></label>' +
+        '<label class="campo"><span>Respuesta</span><input name="respuesta" required></label>' +
+        '<div class="acciones-form"><button class="btn btn--primario" type="submit" style="width:100%">Crear cuenta y entrar</button></div>' +
+      '</form>',
+      '¿Ya tiene cuenta? <a href="#/entrar">Entrar</a> · <a href="index.html">Inicio</a>');
+  }
+
+  function vistaRecuperar() {
+    return marcoPublico('Recuperar contraseña', 'Responda su pregunta de seguridad y defina una nueva.',
+      '<form data-form="recuperar">' +
+        '<label class="campo"><span>Correo</span><input type="email" name="email" required autocomplete="username"></label>' +
+        '<label class="campo"><span>Respuesta de seguridad</span><input name="respuesta" required></label>' +
+        '<div class="rejilla rejilla--2">' +
+          '<label class="campo"><span>Nueva contraseña</span><input type="password" name="nueva" required minlength="6"></label>' +
+          '<label class="campo"><span>Repetir</span><input type="password" name="confirmar" required></label>' +
+        '</div>' +
+        '<div class="acciones-form"><button class="btn btn--primario" type="submit" style="width:100%">Cambiar contraseña</button></div>' +
+      '</form>',
+      '<a href="#/entrar">Volver a entrar</a> · <a href="index.html">Inicio</a>');
+  }
+
+  function vistaSuscripcion(forzada) {
+    const cuenta = cuentaActual();
+    const actual = (estado.suscripcion && estado.suscripcion.plan) || (cuenta && cuenta.plan) || 'profesional';
+    const vencida = suscripcionVencida();
+
+    const planes = Object.keys(PLANES).map(function (id) {
+      const p = PLANES[id];
+      return '<article class="plan' + (id === actual ? ' plan--destacado' : '') + '">' +
+        (id === actual ? '<span class="plan__cinta">Su plan</span>' : '') +
+        '<h3>' + p.nombre + '</h3>' +
+        '<div class="plan__precio">$' + p.precio + ' <small>/ mes</small></div>' +
+        '<p class="sub">Hasta ' + (p.usuarios > 100 ? 'usuarios ilimitados' : p.usuarios + ' usuario(s)') + '</p>' +
+        '<ul><li>20 módulos completos</li><li>Libros de IVA e ISLR</li><li>Excel y PDF</li></ul>' +
+        '<button class="btn ' + (id === actual ? 'btn--primario' : 'btn--fantasma') + '" type="button" ' +
+          'data-accion="activar-plan" data-plan="' + id + '">' + (id === actual ? 'Renovar' : 'Elegir') + '</button>' +
+        '</article>';
+    }).join('');
+
+    const estadoTexto = !estado.suscripcion ? 'Sin suscripción'
+      : (vencida ? 'Vencida el ' + fmtFecha(estado.suscripcion.vence)
+        : (estado.suscripcion.estado === 'prueba' ? 'Prueba hasta el ' + fmtFecha(estado.suscripcion.vence)
+          : 'Activa hasta el ' + fmtFecha(estado.suscripcion.vence)));
+
+    return layout({
+      titulo: 'Suscripción',
+      subtitulo: estadoTexto,
+      activo: 'suscripcion',
+      contenido:
+        (vencida ? '<div class="aviso aviso--error"><strong>Su suscripción venció.</strong> ' +
+          'Elija un plan para volver a facturar. Sus datos siguen intactos.</div>' : '') +
+        '<section class="tarjeta"><header class="tarjeta__cab"><div><h2>Planes</h2>' +
+          '<p>' + esc(estadoTexto) + '. El cobro se simula en esta versión.</p></div></header>' +
+          '<div class="planes-auth">' + planes + '</div></section>',
+    });
+  }
+

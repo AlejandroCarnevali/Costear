@@ -1,0 +1,82 @@
+  function vistaCarga(params) {
+    const admin = puede(estado.rol, 'usuarios');
+    const elegida = (params && params.get('area')) || 'clientes';
+    const area = areaCarga(elegida) || AREAS_CARGA[0];
+    const chk = estadoArranque();
+    const pendiente = cargaPendiente && cargaPendiente.area === area.id ? cargaPendiente : null;
+    const historial = estado.cargas.slice().sort(function (a, b) { return b.id - a.id; }).slice(0, 12);
+
+    const tabs = '<div class="barra-filtros">' + AREAS_CARGA.map(function (a) {
+      return '<a class="chip-filtro' + (a.id === area.id ? ' is-activo' : '') +
+        '" href="#/carga?area=' + a.id + '">' + a.etiqueta + '</a>';
+    }).join('') + '</div>';
+
+    const formulario = admin
+      ? '<form data-form="carga-analizar"><input type="hidden" name="area" value="' + area.id + '">' +
+        '<div class="rejilla rejilla--2">' +
+          '<label class="campo"><span>Archivo lleno (.xlsx)</span>' +
+            '<input type="file" name="archivo" accept=".xlsx" required></label>' +
+          '<div class="campo"><span>&nbsp;</span><button class="btn btn--primario" type="submit">Revisar archivo</button></div>' +
+        '</div></form>'
+      : '<p class="tenue">Solo el administrador puede cargar datos.</p>';
+
+    const revision = !pendiente ? '' : (pendiente.analisis.errores.length
+      ? '<div class="aviso aviso--error"><strong>Corrija antes de aplicar:</strong><ul>' +
+        pendiente.analisis.errores.slice(0, 6).map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') +
+        '</ul><div class="acciones-form">' +
+        '<button class="btn btn--fantasma btn--sm" type="button" data-accion="carga-descartar">Descartar</button>' +
+        '</div></div>'
+      : '<div class="aviso aviso--ok"><strong>' + pendiente.analisis.items.length + ' filas listas.</strong> ' +
+        'Nada se ha guardado todavía.' +
+        '<form data-form="carga-aplicar"><input type="hidden" name="area" value="' + area.id + '">' +
+        '<label class="campo campo--check"><span>Reemplazar los datos actuales de esta área</span>' +
+          '<input type="checkbox" name="reemplazar" value="1"></label>' +
+        '<div class="acciones-form">' +
+          '<button class="btn btn--primario btn--sm" type="submit">Aplicar ' + pendiente.analisis.items.length + ' filas</button>' +
+          '<button class="btn btn--fantasma btn--sm" type="button" data-accion="carga-descartar">Descartar</button>' +
+        '</div></form></div>');
+
+    const contenido =
+      '<section class="tarjeta"><header class="tarjeta__cab"><div><h2>Carga masiva por área</h2>' +
+        '<p>Descargue la plantilla del área, llénela y devuélvala. Cada área se carga por separado.</p></div>' +
+        (chk.listos === chk.total ? badge('verificado', 'Listo para operar') : badge('por_verificar', chk.listos + ' de ' + chk.total)) +
+      '</header>' + tabs + '</section>' +
+
+      '<section class="tarjeta"><header class="tarjeta__cab"><div><h2>' + esc(area.etiqueta) + '</h2>' +
+        '<p>' + esc(area.nota) + '</p></div>' +
+        '<button class="btn btn--secundario btn--sm" type="button" data-accion="plantilla-area" data-area="' + area.id + '">' +
+          'Descargar plantilla</button></header>' +
+        formulario + revision +
+      '</section>' +
+
+      '<section class="tarjeta"><header class="tarjeta__cab"><div><h2>Verificación de arranque</h2>' +
+        '<p>Lo que falta para poder facturar sin tropiezos.</p></div>' +
+        badge(chk.listos === chk.total ? 'verificado' : 'por_verificar', chk.listos + ' de ' + chk.total) + '</header>' +
+        '<ul class="lista-check">' + chk.puntos.map(function (p) {
+          return '<li class="' + (p.listo ? 'is-listo' : '') + '">' +
+            '<span class="marca">' + (p.listo ? '✔' : '○') + '</span>' + esc(p.texto) +
+            (p.listo ? '' : ' <a href="' + p.ruta + '">completar</a>') + '</li>';
+        }).join('') + '</ul>' +
+        '<div class="acciones-form"><button class="btn btn--fantasma btn--sm" type="button" data-accion="plantilla-carga">' +
+          'Descargar el libro completo (todas las áreas)</button></div></section>' +
+
+      '<section class="tarjeta"><header class="tarjeta__cab"><div><h2>Cargas realizadas</h2>' +
+        '<p>Cada archivo aplicado queda registrado.</p></div></header>' +
+        tabla([{ titulo: 'N°' }, { titulo: 'Fecha' }, { titulo: 'Área' }, { titulo: 'Modo' },
+          { titulo: 'Filas', clase: 'num' }],
+          historial.map(function (c) {
+            const a = areaCarga(c.area);
+            return '<tr><td><strong>' + String(c.id).padStart(3, '0') + '</strong></td>' +
+              '<td class="tenue">' + fmtFecha(c.fecha) + '</td>' +
+              '<td>' + esc(a ? a.etiqueta : 'Todas las áreas') + '</td>' +
+              '<td class="tenue">' + (c.reemplazo ? 'Reemplazó' : 'Agregó') + '</td>' +
+              '<td class="num">' + (c.cantidad || 0) + '</td></tr>';
+          }), 'Todavía no se ha aplicado ninguna carga') + '</section>';
+
+    return layout({
+      titulo: 'Carga masiva',
+      subtitulo: admin ? 'Cargue por área: clientes, cartera, bancos, inventario y más.' : 'Solo el administrador puede cargar datos.',
+      activo: 'carga', contenido: contenido,
+    });
+  }
+

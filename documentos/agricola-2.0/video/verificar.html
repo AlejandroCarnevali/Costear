@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Verificación del video</title>
+<style>
+  body { background: #071f1b; color: #e9fbf5; font: 15px/1.55 "Segoe UI", sans-serif; margin: 24px; }
+  #salida { white-space: pre-wrap; background: #0e312b; border: 1px solid #285b4f; border-radius: 12px; padding: 14px 16px; max-width: 900px; }
+  video { display: block; width: 720px; max-width: 100%; margin: 16px 0; background: #000; }
+  h1 { font-size: 20px; margin: 0 0 12px; }
+</style>
+</head>
+<body>
+<h1>Verificación del video</h1>
+<pre id="salida">Cargando…</pre>
+<video id="v" controls muted></video>
+<script>
+(async () => {
+  const salida = document.getElementById('salida');
+  const parametros = new URLSearchParams(location.search);
+  const nombre = parametros.get('video') || 'Costear-Agricola-2.0-Video-explicativo.mp4';
+  const tiempo = Number(parametros.get('t') || '0');
+  try {
+    const url = 'salida/' + encodeURIComponent(nombre);
+    const resp = await fetch(url, { cache: 'no-store' });
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const bytes = await resp.arrayBuffer();
+    const blob = new Blob([bytes], { type: 'video/mp4' });
+    const v = document.getElementById('v');
+    v.src = URL.createObjectURL(blob);
+    await new Promise((resolve, reject) => {
+      v.onloadedmetadata = () => resolve();
+      v.onerror = () => reject(new Error('El navegador no pudo leer los metadatos del video.'));
+      setTimeout(() => reject(new Error('Tiempo de espera agotado leyendo metadatos.')), 15000);
+    });
+    if (tiempo > 0) {
+      v.currentTime = Math.min(tiempo, Number.isFinite(v.duration) ? v.duration - 0.05 : tiempo);
+      await new Promise((resolve) => { v.onseeked = resolve; setTimeout(resolve, 4000); });
+    }
+    let datosAudio = 'sin datos';
+    try {
+      const ac = new OfflineAudioContext(1, 1, 44100);
+      const audio = await ac.decodeAudioData(bytes.slice(0));
+      const canal = audio.getChannelData(0);
+      let pico = 0;
+      for (let i = 0; i < canal.length; i += 4) {
+        const a = Math.abs(canal[i]);
+        if (a > pico) pico = a;
+      }
+      datosAudio = 'canales=' + audio.numberOfChannels + ', muestra=' + audio.sampleRate + ', duración=' + audio.duration.toFixed(2) + 's, pico=' + pico.toFixed(4);
+    } catch (e) {
+      datosAudio = 'ERROR audio: ' + e.message;
+    }
+    const filas = [
+      'archivo=' + nombre,
+      'bytes=' + bytes.byteLength,
+      'video=' + v.videoWidth + 'x' + v.videoHeight,
+      'duración_video=' + (Number.isFinite(v.duration) ? v.duration.toFixed(2) + 's' : String(v.duration)),
+      'audio={' + datosAudio + '}',
+      'tipo=' + blob.type,
+    ];
+    salida.textContent = filas.join('\n');
+    document.title = 'Verificado';
+  } catch (e) {
+    salida.textContent = 'ERROR: ' + e.message;
+  }
+})();
+</script>
+</body>
+</html>

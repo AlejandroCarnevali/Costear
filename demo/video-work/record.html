@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grabador · Demo Costear</title>
+<style>
+  :root{--fondo:#071c1a;--panel:#0c2b27;--tinta:#eafaf4;--tenue:#8fc4b4;--verde:#2dd4ab;--linea:#1c4a40}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(900px 500px at 50% -10%,#123f36,#071c1a 70%);color:var(--tinta);
+    font:15px/1.5 "Segoe UI",system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:22px}
+  h1{font-size:19px;margin:0 0 4px;letter-spacing:-.2px}
+  p{margin:0;color:var(--tenue);font-size:12.5px}
+  .marco{margin:16px 0 14px;padding:10px;border:1px solid var(--linea);border-radius:20px;background:#04110f;
+    box-shadow:0 30px 90px -30px #000}
+  canvas{display:block;width:min(92vw,1120px);height:auto;border-radius:12px;background:#071c1a}
+  .barra{width:min(92vw,1120px);display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  button{border:0;border-radius:12px;padding:11px 20px;font:inherit;font-weight:700;cursor:pointer;
+    background:linear-gradient(145deg,#2dd4ab,#0e9b7e);color:#04211c}
+  button:disabled{opacity:.5;cursor:wait}
+  .estado{font-size:13px;color:var(--tenue);min-height:20px}
+  .avance{flex:1;height:8px;background:#12332d;border-radius:99px;overflow:hidden;min-width:160px}
+  .avance i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2dd4ab,#7ff0d2)}
+  .nota{max-width:760px;text-align:center;color:#6f9e91;font-size:11.5px;margin-top:12px}
+</style>
+</head>
+<body>
+  <h1>Grabador de la demo · Costear</h1>
+  <p>Genera un MP4 con las pantallas de la demo y música de fondo.</p>
+  <div class="marco"><canvas id="lienzo" width="1280" height="720"></canvas></div>
+  <div class="barra">
+    <button id="grabar" type="button">Grabar video</button>
+    <div class="avance"><i id="progreso"></i></div>
+    <span class="estado" id="estado">Listo para grabar.</span>
+  </div>
+  <p class="nota">El video se guarda como <code>demo-costear.mp4</code> en la carpeta de la demo.
+    No cierres esta pestaña mientras graba.</p>
+  <audio id="musica" src="audio/musica.wav" preload="auto"></audio>
+
+<script>
+  const LIENZO = document.getElementById('lienzo');
+  const CTX = LIENZO.getContext('2d');
+  const BOTON = document.getElementById('grabar');
+  const ESTADO = document.getElementById('estado');
+  const PROGRESO = document.getElementById('progreso');
+  const AUDIO = document.getElementById('musica');
+
+  const PARAMS = new URLSearchParams(location.search);
+  const TEST = PARAMS.has('test');
+  const CODEC = PARAMS.get('codec') || 'webm';
+  const NOMBRE = PARAMS.get('name') || (CODEC === 'mp4' ? 'demo-costear.mp4' : 'demo-costear.webm');
+  const DURACIONES = TEST
+    ? [0.8, 0.8, 0.8, 0.8, 0.8, 0.8, 0.8, 0.8, 0.8, 0.8]
+    : [6.5, 8, 8, 8, 8, 8, 8, 8, 8, 8];
+  const ARCHIVOS = [
+    'slides/00-intro.png', 'slides/01-demo.png', 'slides/02-panel.png',
+    'slides/03-requisiciones.png', 'slides/04-compras.png', 'slides/05-costos.png',
+    'slides/06-produccion.png', 'slides/07-ventas.png', 'slides/08-contabilidad.png',
+    'slides/09-cierre.png',
+  ];
+  const TOTAL = DURACIONES.reduce((a, b) => a + b, 0);
+  const INICIOS = [];
+  let acumulado = 0;
+  DURACIONES.forEach((d) => { INICIOS.push(acumulado); acumulado += d; });
+
+  const IMAGENES = [];
+  let listo = false;
+
+  Promise.all(ARCHIVOS.map((src) => new Promise((ok, mal) => {
+    const img = new Image();
+    img.onload = () => { IMAGENES.push(img); ok(); };
+    img.onerror = () => mal(new Error('No cargó ' + src));
+    img.src = src;
+  }))).then(() => {
+    // Ordenar por nombre para que coincida con DURACIONES.
+    IMAGENES.sort((a, b) => a.src.localeCompare(b.src));
+    listo = true;
+    dibujar(0);
+    ESTADO.textContent = 'Listo para grabar.';
+  }).catch((e) => { ESTADO.textContent = 'Error: ' + e.message; });
+
+  function indice(t) {
+    let i = 0;
+    for (let k = 0; k < INICIOS.length; k++) if (t >= INICIOS[k]) i = k;
+    return i;
+  }
+
+  function pintarSlide(i, alpha, zoom) {
+    const img = IMAGENES[i];
+    if (!img) return;
+    const escala = zoom || 1;
+    const sw = 1280 / escala;
+    const sh = 720 / escala;
+    const sx = (1280 - sw) / 2;
+    const sy = (720 - sh) / 2;
+    CTX.globalAlpha = alpha == null ? 1 : alpha;
+    CTX.drawImage(img, sx, sy, sw, sh, 0, 0, 1280, 720);
+    CTX.globalAlpha = 1;
+  }
+
+  function dibujar(t) {
+    CTX.clearRect(0, 0, 1280, 720);
+    const i = indice(t);
+    const local = t - INICIOS[i];
+    const dur = DURACIONES[i];
+    const zoom = 1 + 0.035 * Math.min(1, local / Math.max(0.1, dur));
+    pintarSlide(i, 1, zoom);
+
+    // Fundido corto al siguiente.
+    const fade = 0.45;
+    if (i < IMAGENES.length - 1 && local > dur - fade) {
+      const p = Math.min(1, (local - (dur - fade)) / fade);
+      pintarSlide(i + 1, p, 1);
+    }
+
+    // Barra de avance inferior.
+    CTX.fillStyle = 'rgba(3, 22, 19, 0.65)';
+    CTX.fillRect(0, 716, 1280, 4);
+    CTX.fillStyle = '#2dd4ab';
+    CTX.fillRect(0, 716, 1280 * Math.min(1, t / TOTAL), 4);
+    PROGRESO.style.width = Math.min(100, (t / TOTAL) * 100) + '%';
+  }
+
+  let grabando = false;
+  let inicio = 0;
+  let recorder = null;
+  let chunks = [];
+  let terminado = false;
+
+  function terminar() {
+    if (terminado) return;
+    terminado = true;
+    try { AUDIO.pause(); } catch (e) {}
+    if (recorder && recorder.state !== 'inactive') recorder.stop();
+    ESTADO.textContent = 'Cerrando el video…';
+  }
+
+  function animar() {
+    if (!grabando) return;
+    const t = Math.min(TOTAL, (performance.now() - inicio) / 1000);
+    dibujar(t);
+    if (t >= TOTAL - 0.05) {
+      terminar();
+      return;
+    }
+    requestAnimationFrame(animar);
+  }
+
+  BOTON.addEventListener('click', async () => {
+    if (!listo || grabando) return;
+    BOTON.disabled = true;
+    ESTADO.textContent = 'Preparando audio…';
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      await ctx.resume();
+      const fuente = ctx.createMediaElementSource(AUDIO);
+      const destino = ctx.createMediaStreamDestination();
+      fuente.connect(destino);
+      fuente.connect(ctx.destination);
+
+      const flujo = LIENZO.captureStream(30);
+      destino.stream.getAudioTracks().forEach((t) => flujo.addTrack(t));
+
+      let mime = CODEC === 'mp4' ? 'video/mp4;codecs=avc1.42E01E,mp4a.40.2'
+        : 'video/webm;codecs=vp9,opus';
+      if (!MediaRecorder.isTypeSupported(mime)) {
+        mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus')
+          ? 'video/webm;codecs=vp8,opus' : 'video/webm';
+      }
+      recorder = new MediaRecorder(flujo, {
+        mimeType: mime, videoBitsPerSecond: 6000000, audioBitsPerSecond: 128000,
+      });
+      chunks = [];
+      recorder.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+      recorder.onerror = (e) => {
+        ESTADO.textContent = 'Error de grabación: ' + (e.error ? e.error.message : 'desconocido');
+        grabando = false;
+        BOTON.disabled = false;
+      };
+      recorder.onstop = async () => {
+        grabando = false;
+        const blob = new Blob(chunks, { type: mime.split(';')[0] });
+        ESTADO.textContent = 'Guardando ' + (blob.size / 1048576).toFixed(1) + ' MB…';
+        try {
+          const r = await fetch('guardar?name=' + encodeURIComponent(NOMBRE) +
+            (TEST ? '&test=1' : ''), { method: 'POST', body: blob });
+          const d = await r.json();
+          if (!r.ok || !d.ok) throw new Error(d.error || 'No se pudo guardar');
+          ESTADO.textContent = 'Video guardado: ' + d.archivo + ' · ' + (d.bytes / 1048576).toFixed(1) + ' MB';
+          PROGRESO.style.width = '100%';
+          BOTON.textContent = 'Volver a grabar';
+        } catch (e) {
+          ESTADO.textContent = 'No se pudo guardar: ' + e.message;
+        }
+        BOTON.disabled = false;
+      };
+
+      AUDIO.currentTime = 0;
+      await AUDIO.play();
+      inicio = performance.now();
+      grabando = true;
+      terminado = false;
+      recorder.start();
+      ESTADO.textContent = 'Grabando…';
+      requestAnimationFrame(animar);
+    } catch (e) {
+      ESTADO.textContent = 'Error: ' + e.message;
+      BOTON.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>

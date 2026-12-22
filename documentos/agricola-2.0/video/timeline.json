@@ -1,0 +1,92 @@
+{
+  "total": 92.023,
+  "formato": {
+    "canales": 1,
+    "frecuencia": 44100,
+    "bytesPorMuestra": 2
+  },
+  "audioMaestro": "audio/narracion.wav",
+  "slides": [
+    {
+      "id": "00-portada",
+      "inicio": 0.0,
+      "duracion": 9.575,
+      "audio": "audio/00-portada.wav",
+      "imagen": "slides/00-portada.png",
+      "texto": "Bienvenido a Costear Agrícola 2.0: la gestión de su finca, desde la producción hasta el resultado, en un solo archivo.",
+      "voz": 7.825
+    },
+    {
+      "id": "01-tablero",
+      "inicio": 9.575,
+      "duracion": 11.444,
+      "audio": "audio/01-tablero.wav",
+      "imagen": "slides/01-tablero.png",
+      "texto": "El tablero reúne ingresos, costos, resultado, caja y cartera. Los avisos le dicen qué atender hoy, y las acciones rápidas registran el día en pocos clics.",
+      "voz": 10.484
+    },
+    {
+      "id": "02-siembra",
+      "inicio": 21.018,
+      "duracion": 8.574,
+      "audio": "audio/02-siembra.wav",
+      "imagen": "slides/02-siembra.png",
+      "texto": "En Siembra, cada lote tiene su costo por hectárea y por kilo, la estructura por rubro y la producción real frente a la proyectada.",
+      "voz": 7.614
+    },
+    {
+      "id": "03-ganaderia",
+      "inicio": 29.593,
+      "duracion": 10.311,
+      "audio": "audio/03-ganaderia.wav",
+      "imagen": "slides/03-ganaderia.png",
+      "texto": "Engorde calcula la ganancia media diaria y el margen; Ordeño mide litros, autoconsumo y costo por litro. Así sabe cuánto gana cada actividad.",
+      "voz": 9.351
+    },
+    {
+      "id": "04-fichas",
+      "inicio": 39.904,
+      "duracion": 10.545,
+      "audio": "audio/04-fichas.wav",
+      "imagen": "slides/04-fichas.png",
+      "texto": "Las fichas de animales dan trazabilidad por arete: pesajes, sanidad, reproducción y salidas. Sus costos se suman automáticamente al corral.",
+      "voz": 9.585
+    },
+    {
+      "id": "05-inventario",
+      "inicio": 50.448,
+      "duracion": 8.821,
+      "audio": "audio/05-inventario.wav",
+      "imagen": "slides/05-inventario.png",
+      "texto": "El inventario valora las existencias a costo promedio, lleva kardex y descuenta recetas de aplicación, sin permitir stock negativo.",
+      "voz": 7.861
+    },
+    {
+      "id": "06-nomina-costos",
+      "inicio": 59.27,
+      "duracion": 11.471,
+      "audio": "audio/06-nomina-costos.wav",
+      "imagen": "slides/06-nomina-costos.png",
+      "texto": "Personal y nómina controla adelantos y pagos. Los centros de costo distribuyen gastos por etapa y por U A B, y la lectura NIC cuarenta y uno compara costo y valor razonable.",
+      "voz": 10.511
+    },
+    {
+      "id": "07-informes",
+      "inicio": 70.741,
+      "duracion": 10.504,
+      "audio": "audio/07-informes.wav",
+      "imagen": "slides/07-informes.png",
+      "texto": "Compras, gastos y ventas alimentan inventario y cartera. Después descargue informes en Excel o en PDF, o el libro completo con diecinueve hojas.",
+      "voz": 9.544
+    },
+    {
+      "id": "08-cierre",
+      "inicio": 81.245,
+      "duracion": 10.778,
+      "audio": "audio/08-cierre.wav",
+      "imagen": "slides/08-cierre.png",
+      "texto": "Todo funciona sin internet, con respaldo validado y los datos en su equipo. Costear Agrícola: menos hojas de cálculo, mejores decisiones.",
+      "voz": 9.328
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "generado": "2026-11-29T18:52:48.107Z",
+  "cuenta": {
+    "email": "demo@costear.test",
+    "clave": "demo1234",
+    "nombre": "Demo Costear"
+  },
+  "empresa": "Distribuidora El Trigal, C.A.",
+  "modulos_activos": 26,
+  "productos": 20,
+  "clientes": 19,
+  "proveedores": 8,
+  "facturas": 83,
+  "compras": 6,
+  "requisiciones": 1,
+  "ordenes_produccion": 2,
+  "terminados": 3,
+  "nominas": 0,
+  "tiempos": 3,
+  "conciliaciones": 1,
+  "asientos": 145,
+  "balance": {
+    "activo": 8512160,
+    "pasivo": 143449,
+    "patrimonio": 8368711,
+    "cuadra": true
+  },
+  "nomina_demo": 0,
+  "compra_mixta": "OC-0005",
+  "compra_contado": "OC-0006",
+  "venta_contado": "FACT-0082",
+  "venta_credito": "FACT-0083"
+}

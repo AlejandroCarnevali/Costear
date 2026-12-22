@@ -1,0 +1,156 @@
+  // ---------------------------------------------------------- mensajería interna
+
+  let conMensaje = 0;
+
+  function usuarioDeCuenta() {
+    const cuenta = cuentaActual();
+    if (!cuenta) return null;
+    return estado.usuarios.filter(function (u) { return u.id === cuenta.usuario_id; })[0] || null;
+  }
+
+  function mensajesEntre(a, b) {
+    return estado.mensajes
+      .filter(function (m) {
+        return (m.de === a && m.para === b) || (m.de === b && m.para === a);
+      })
+      .sort(function (x, y) {
+        const kx = x.fecha + (x.hora || '');
+        const ky = y.fecha + (y.hora || '');
+        return kx < ky ? -1 : kx > ky ? 1 : 0;
+      });
+  }
+
+  function noLeidosDe(uid) {
+    return estado.mensajes.filter(function (m) { return m.para === uid && !m.leido; }).length;
+  }
+
+  function conversacionesDe(uid) {
+    const otros = {};
+    estado.mensajes.forEach(function (m) {
+      if (m.de !== uid && m.para !== uid) return;
+      const otro = m.de === uid ? m.para : m.de;
+      otros[otro] = otros[otro] || { otro: otro, ultimo: null, sinLeer: 0 };
+      if (!otros[otro].ultimo || (m.fecha + (m.hora || '')) > (otros[otro].ultimo.fecha + (otros[otro].ultimo.hora || ''))) {
+        otros[otro].ultimo = m;
+      }
+      if (m.para === uid && !m.leido) otros[otro].sinLeer += 1;
+    });
+    return Object.keys(otros).map(function (k) { return otros[k]; })
+      .sort(function (a, b) {
+        const ka = a.ultimo.fecha + (a.ultimo.hora || '');
+        const kb = b.ultimo.fecha + (b.ultimo.hora || '');
+        return ka < kb ? 1 : -1;
+      });
+  }
+
+  function enviarMensaje(datos) {
+    const no = permiso('mensajes');
+    if (no) return fallo(no);
+    const yo = usuarioDeCuenta();
+    if (!yo) return fallo('Sesión sin usuario asociado');
+
+    const para = Number(datos.para) || 0;
+    const destino = estado.usuarios.filter(function (u) { return u.id === para; })[0];
+    if (!destino) return fallo('Elija un destinatario');
+    if (destino.id === yo.id) return fallo('No puede escribirse a sí mismo');
+
+    const cuerpo = String(datos.cuerpo || '').trim();
+    if (!cuerpo) return fallo('Escriba el mensaje');
+
+    const id = siguienteId('mensajes');
+    estado.mensajes.push({
+      id: id, de: yo.id, para: destino.id,
+      asunto: String(datos.asunto || '').trim().slice(0, 80) || '(sin asunto)',
+      cuerpo: cuerpo.slice(0, 2000),
+      fecha: estado.hoy, hora: horaDe(estado.hoy), leido: 0,
+    });
+    registrar('mensaje.enviado', 'mensaje', id, 'Para ' + destino.nombre);
+    guardar(estado);
+    return exito({ id: id });
+  }
+
+  function marcarLeido(otroId) {
+    const yo = usuarioDeCuenta();
+    if (!yo) return 0;
+    let marcados = 0;
+    estado.mensajes.forEach(function (m) {
+      if (m.para === yo.id && m.de === Number(otroId) && !m.leido) {
+        m.leido = 1;
+        marcados += 1;
+      }
+    });
+    if (marcados) guardar(estado);
+    return marcados;
+  }
+
+  function horaActual() {
+    const d = new Date();
+    return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+
+  function vistaMensajes(params) {
+    const yo = usuarioDeCuenta();
+    if (!yo) return layout({ titulo: 'Mensajes', subtitulo: '', activo: 'mensajes', contenido: '<p class="tenue">Sesión sin usuario.</p>' });
+
+    const elegido = Number((params && params.get('con')) || conMensaje) || 0;
+    const convs = conversacionesDe(yo.id);
+    const otros = estado.usuarios.filter(function (u) { return u.id !== yo.id && u.activo !== 0; });
+    const conQuien = estado.usuarios.filter(function (u) { return u.id === elegido; })[0] || null;
+    const hilo = conQuien ? mensajesEntre(yo.id, conQuien.id) : [];
+
+    const lista = convs.length
+      ? convs.map(function (c) {
+        const u = estado.usuarios.filter(function (x) { return x.id === c.otro; })[0] || { nombre: 'Usuario' };
+        return '<button type="button" class="conv' + (c.otro === elegido ? ' is-activo' : '') +
+          '" data-accion="mensaje-abrir" data-con="' + c.otro + '">' +
+          '<span class="conv__nombre">' + esc(u.nombre) + '</span>' +
+          (c.sinLeer ? '<span class="conv__punto">' + c.sinLeer + '</span>' : '') +
+          '<span class="conv__asunto">' + esc(c.ultimo.asunto) + '</span>' +
+          '<span class="conv__fecha">' + fmtFecha(c.ultimo.fecha) + '</span></button>';
+      }).join('')
+      : '<p class="tenue" style="padding:12px">Todavía no hay conversaciones.</p>';
+
+    const burbujas = hilo.map(function (m) {
+      const mio = m.de === yo.id;
+      return '<div class="burbuja' + (mio ? ' is-mio' : '') + '">' +
+        '<div class="burbuja__texto">' + esc(m.cuerpo) + '</div>' +
+        '<div class="burbuja__pie">' + esc(mio ? 'Usted' : (conQuien.nombre.split(' ')[0])) +
+        ' · ' + fmtFecha(m.fecha) + ' ' + esc(m.hora || '') + '</div></div>';
+    }).join('');
+
+    const panel = conQuien
+      ? '<section class="tarjeta"><header class="tarjeta__cab"><div><h2>' + esc(conQuien.nombre) + '</h2>' +
+        '<p>' + esc(conQuien.rol || '') + ' · ' + esc(conQuien.email || '') + '</p></div>' +
+        '<button class="btn btn--fantasma btn--sm" type="button" data-accion="mensaje-abrir" data-con="0">Nuevo</button></header>' +
+        '<div class="hilo">' + (burbujas || '<p class="tenue">Sin mensajes todavía.</p>') + '</div>' +
+        '<form data-form="mensaje" class="mensaje-form">' +
+          '<input type="hidden" name="para" value="' + conQuien.id + '">' +
+          '<input type="hidden" name="asunto" value="Re: ' + esc(hilo.length ? hilo[hilo.length - 1].asunto : 'Mensaje') + '">' +
+          '<label class="campo"><span>Responder a ' + esc(conQuien.nombre.split(' ')[0]) + '</span>' +
+            '<input name="cuerpo" required placeholder="Escriba su mensaje…"></label>' +
+          '<div class="acciones-form"><button class="btn btn--primario btn--sm" type="submit">Enviar</button></div>' +
+        '</form></section>'
+      : '<section class="tarjeta"><header class="tarjeta__cab"><div><h2>Nuevo mensaje</h2>' +
+        '<p>Elija a quién escribirle.</p></div></header>' +
+        '<form data-form="mensaje">' +
+          '<div class="rejilla rejilla--2">' +
+            '<label class="campo"><span>Para</span><select name="para" required>' +
+              otros.map(function (u) { return '<option value="' + u.id + '">' + esc(u.nombre) + ' · ' + esc(u.rol) + '</option>'; }).join('') +
+            '</select></label>' +
+            '<label class="campo"><span>Asunto</span><input name="asunto" placeholder="Motivo"></label>' +
+          '</div>' +
+          '<label class="campo"><span>Mensaje</span><input name="cuerpo" required placeholder="Escriba su mensaje…"></label>' +
+          '<div class="acciones-form"><button class="btn btn--primario" type="submit">Enviar mensaje</button></div>' +
+        '</form></section>';
+
+    return layout({
+      titulo: 'Mensajes',
+      subtitulo: noLeidosDe(yo.id) + ' sin leer · ' + convs.length + ' conversación(es)',
+      activo: 'mensajes',
+      contenido: '<div class="mensajes"><div class="mensajes__lista">' +
+        '<section class="tarjeta"><header class="tarjeta__cab"><div><h2>Bandeja</h2>' +
+          '<p>' + esc(yo.nombre) + '</p></div></header>' + lista + '</section></div>' +
+        '<div class="mensajes__hilo">' + panel + '</div></div>',
+    });
+  }
+

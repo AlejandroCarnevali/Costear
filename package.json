@@ -1,0 +1,16 @@
+{
+  "name": "costear-control",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Costear — costos, ventas y gestión para pymes. ERP ligero, multiempresa y bimonetario (USD/Bs con tasa BCV).",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "start": "node --no-warnings src/server.js",
+    "test": "node --no-warnings tests/audit.test.mjs",
+    "seed": "node --no-warnings src/seed.js",
+    "reset": "node --no-warnings src/seed.js --reset"
+  }
+}

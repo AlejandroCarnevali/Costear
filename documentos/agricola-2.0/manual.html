@@ -1,0 +1,719 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Costear Agrícola 2.0 · Manual de uso y bondades</title>
+<style>
+  :root{
+    --verde:#0e6b59; --verde2:#2dd4ab; --tinta:#0b2029; --tinta2:#36545a; --tenue:#6f898d;
+    --linea:#d7e6e0; --fondo:#eef5f1; --papel:#fff; --ambar:#9a6a14; --rojo:#a83b3b;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--fondo);color:var(--tinta);font:15px/1.6 "Segoe UI",system-ui,sans-serif}
+  a{color:var(--verde);text-decoration:none}
+  .barra{position:sticky;top:0;z-index:20;background:rgba(7,35,31,.96);backdrop-filter:blur(8px);
+    color:#eafaf4;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+    padding:10px 22px;border-bottom:1px solid #1c4a40}
+  .barra strong{font-size:13px;letter-spacing:.2px}
+  .barra nav{display:flex;gap:8px;flex-wrap:wrap}
+  .barra a{color:#d9f5ec;border:1px solid #2b5a4e;border-radius:9px;padding:6px 11px;font-size:12px;font-weight:650}
+  .barra a.primario{background:linear-gradient(145deg,#2dd4ab,#0e9b7e);color:#04211c;border-color:transparent}
+  .manual{max-width:210mm;margin:24px auto 60px;background:var(--papel);box-shadow:0 30px 80px -40px rgba(8,37,48,.45);
+    padding:0 0 30px;counter-reset:figura}
+  section{break-inside:auto}
+  .portada{background:linear-gradient(145deg,#07231f 0%,#0b3f36 58%,#0e5a4b 100%);color:#fff;
+    padding:28mm 20mm 22mm;min-height:250mm;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden}
+  .portada::after{content:"";position:absolute;width:420px;height:420px;border-radius:50%;right:-150px;top:-130px;
+    background:radial-gradient(circle,rgba(45,212,171,.22),rgba(45,212,171,0) 70%)}
+  .portada__marca{display:flex;align-items:center;gap:14px;position:relative;z-index:1}
+  .logo{width:58px;height:58px;border-radius:16px;background:linear-gradient(145deg,#2dd4ab,#0e9b7e);
+    display:grid;place-items:center;color:#04211c;font-weight:900;font-size:26px}
+  .portada__marca strong{display:block;font-size:24px;letter-spacing:-.5px}
+  .portada__marca small{display:block;color:#9fd3c5;font-size:10px;letter-spacing:.16em;margin-top:2px}
+  .portada__etiqueta{display:inline-block;margin-top:30mm;border:1px solid #2f6b5d;background:rgba(45,212,171,.1);
+    color:#8fe8d4;border-radius:999px;padding:6px 13px;font-size:10px;font-weight:800;letter-spacing:.15em;width:max-content}
+  .portada h1{font-size:53px;line-height:1.02;letter-spacing:-2px;margin:14px 0 14px;font-weight:800}
+  .portada h1 span{color:#2dd4ab}
+  .portada p{font-size:15px;line-height:1.65;color:#c3ddd5;max-width:52ch;margin:0}
+  .portada__datos{display:flex;gap:10px;flex-wrap:wrap;margin-top:16mm}
+  .portada__datos span{border:1px solid #2a5f51;border-radius:9px;padding:8px 12px;font-size:11px;color:#b9e4d8}
+  .portada footer{font-size:10px;color:#79b3a4;margin-top:14mm;position:relative;z-index:1}
+  .creditos{padding:18mm 20mm 14mm;color:var(--tinta2);font-size:12.5px}
+  .creditos h2{font-size:22px;color:var(--tinta);margin:0 0 8px}
+  .creditos hr{border:0;border-top:1px solid var(--linea);margin:14px 0}
+  .creditos p{margin:0 0 8px}
+  .aviso-legal{border-left:4px solid var(--ambar);background:#fffaf0;padding:10px 12px;border-radius:0 8px 8px 0;font-size:11px;color:#5d4a21}
+  .indice{padding:0 20mm 12mm}
+  .indice h2{font-size:26px;margin:0 0 4px;letter-spacing:-.6px}
+  .indice p{color:var(--tenue);font-size:12px;margin:0 0 16px}
+  .indice ol{list-style:none;margin:0;padding:0;columns:2;column-gap:24px}
+  .indice li{break-inside:avoid;border-bottom:1px dotted var(--linea);padding:5px 0;font-size:12px}
+  .indice li a{display:flex;justify-content:space-between;gap:10px;color:var(--tinta2)}
+  .indice li b{color:var(--verde);font-size:10px;letter-spacing:.04em}
+  .capitulo{padding:0 18mm;margin-top:12mm}
+  .capitulo__numero{font-size:10px;font-weight:800;letter-spacing:.16em;color:var(--verde2);text-transform:uppercase;margin-bottom:2px}
+  .capitulo h2{font-size:27px;line-height:1.12;letter-spacing:-.8px;margin:0 0 10px;color:var(--tinta);
+    border-bottom:1px solid var(--linea);padding-bottom:8px}
+  .capitulo h3{font-size:15px;margin:18px 0 6px;color:var(--verde);letter-spacing:-.2px}
+  .capitulo p{margin:0 0 9px}
+  .capitulo ul,.capitulo ol{margin:4px 0 10px;padding-left:20px}
+  .capitulo li{margin:2px 0}
+  .capitulo table{width:100%;border-collapse:collapse;font-size:10.5px;margin:8px 0 12px;break-inside:auto}
+  .capitulo th{background:#eaf5f0;color:#144b40;text-align:left;font-weight:750;padding:6px 7px;border:1px solid var(--linea)}
+  .capitulo td{padding:5px 7px;border:1px solid var(--linea);vertical-align:top}
+  .capitulo tr{break-inside:avoid}
+  .capitulo code,.ruta{font-family:ui-monospace,Consolas,monospace;font-size:9.5pt;background:#eef7f3;
+    border:1px solid #d5e8e0;border-radius:4px;padding:1px 4px;color:#0d5c4d}
+  .nota{background:#effaf5;border:1px solid #cfeade;border-left:4px solid var(--verde2);border-radius:0 8px 8px 0;
+    padding:9px 12px;font-size:11px;color:#255a4e;margin:10px 0}
+  .peligro{background:#fff5f4;border:1px solid #f0d3cf;border-left:4px solid var(--rojo);border-radius:0 8px 8px 0;
+    padding:9px 12px;font-size:11px;color:#6b2b25;margin:10px 0}
+  .pasos{background:#f7fbf9;border:1px solid var(--linea);border-radius:10px;padding:10px 13px;margin:10px 0}
+  .pasos ol{margin:0;padding-left:18px}
+  .figura{margin:12px 0 14px;break-inside:avoid}
+  .figura img{display:block;width:100%;height:auto;border:1px solid #cfe0d9;border-radius:8px;box-shadow:0 10px 24px -18px rgba(8,37,48,.5)}
+  .figura figcaption{font-size:9px;color:var(--tenue);margin-top:4px;line-height:1.4}
+  .kpi-rejilla{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+  .kpi{border:1px solid var(--linea);border-radius:9px;padding:8px 10px;background:#f8fcfa}
+  .kpi b{display:block;font-size:17px;color:var(--verde);letter-spacing:-.4px}
+  .kpi span{font-size:9px;color:var(--tenue);text-transform:uppercase;letter-spacing:.05em}
+  .ruta-tabla td:first-child{font-weight:650;white-space:nowrap}
+  .firma{margin-top:16mm;border-top:1px solid var(--linea);padding-top:8px;font-size:11px;color:var(--tenue)}
+  @media print{
+    body{background:#fff}
+    .barra,.no-print{display:none !important}
+    .manual{max-width:none;margin:0;box-shadow:none;padding:0}
+    .capitulo{break-before:page;padding:0}
+    .portada{break-after:page;min-height:auto;height:267mm}
+    .creditos,.indice{break-after:page}
+    .capitulo h2{break-after:avoid}
+    .capitulo h3{break-after:avoid}
+    .figura{break-inside:avoid}
+    .nota,.peligro,.pasos{break-inside:avoid}
+    .indice ol{columns:2}
+    a{color:inherit}
+  }
+  @page{size:A4;margin:0}
+</style>
+</head>
+<body>
+<div class="barra no-print">
+  <strong>Costear Agrícola 2.0 · Manual de uso y bondades</strong>
+  <nav>
+    <a class="primario" href="Costear-Agricola-2.0-Manual-de-uso-y-bondades.pdf" download>Descargar PDF</a>
+    <a href="Costear-Agricola-2.0-Video-explicativo.mp4">Ver video</a>
+    <a href="../../costear-agricola.html">Abrir Costear Agrícola</a>
+    <a href="#" onclick="window.print();return false;">Imprimir</a>
+  </nav>
+</div>
+
+<main class="manual">
+
+<section class="portada">
+  <div class="portada__marca">
+    <div class="logo" style="font-size:22px">CA</div>
+    <div><strong>Costear Agrícola</strong><small>GESTIÓN AGROPECUARIA · VERSIÓN 2.0</small></div>
+  </div>
+  <div>
+    <div class="portada__etiqueta">MANUAL DE USO Y BONDADES</div>
+    <h1>De la finca,<br><span>al resultado.</span></h1>
+    <p>Guía práctica para operar Costear Agrícola 2.0: tablero, multifinca, siembra,
+      engorde, ordeño, fichas de animales, cosecha y beneficio, inventario, nómina,
+      centros de costo y NIC 41, informes y respaldo.</p>
+    <div class="portada__datos">
+      <span>Tablero y avisos</span>
+      <span>Fichas por arete</span>
+      <span>NIC 41 gerencial</span>
+      <span>Excel y PDF</span>
+    </div>
+  </div>
+  <footer>Alejandro Carnevali · © 2026 · Todos los derechos reservados</footer>
+</section>
+
+<section class="creditos">
+  <h2>Cómo usar esta guía</h2>
+  <p>La guía sigue el orden natural de una finca: primero la configuración y los datos
+    maestros, después la operación diaria, al final los costos, los informes y el
+    respaldo. Cada capítulo muestra la pantalla, los pasos concretos y las bondades
+    que aporta.</p>
+  <p><strong>Convenciones:</strong> los botones y opciones se escriben en
+    <strong>negrita</strong>; las fórmulas y rutas se muestran como
+    <code>texto</code>; las recomendaciones aparecen en recuadros verdes y las
+    advertencias en recuadros rojos. Los nombres de los módulos coinciden con el
+    menú lateral.</p>
+  <p><strong>Para quién es:</strong> productores pequeños y medianos, administradores
+    de finca, encargados de campo, contadores y asesores que necesitan costos por
+    lote, corral y hato sin depender de hojas de cálculo.</p>
+  <div class="aviso-legal"><strong>Alcance gerencial.</strong> Costear Agrícola es una
+    herramienta de gestión. Los centros de costo, el valor razonable y la lectura
+    NIC 41 son una ayuda para decidir; no sustituyen estados financieros auditados,
+    libros certificados ni declaraciones fiscales. Las tasas, precios de mercado y
+    datos del usuario deben verificarse antes de usarlos.</div>
+  <div class="kpi-rejilla">
+    <div class="kpi"><span>Producto</span><b>1 archivo</b></div>
+    <div class="kpi"><span>Datos</span><b>En su equipo</b></div>
+    <div class="kpi"><span>Respaldo</span><b>JSON</b></div>
+    <div class="kpi"><span>Informes</span><b>Excel + PDF</b></div>
+    <div class="kpi"><span>Dependencias</span><b>Cero</b></div>
+    <div class="kpi"><span>Versión</span><b>2.0</b></div>
+  </div>
+  <div class="nota"><strong>Ruta de lectura recomendada:</strong> si es su primera vez,
+    lea los capítulos 1 a 3, cree su finca y sus lotes, cargue el inventario, registre
+    una labor y una venta de prueba y revise el tablero. Después profundice en la
+    línea que use (siembra, engorde u ordeño) y cierre con los informes y el respaldo.</div>
+  <h3>El mapa del sistema</h3>
+  <table>
+    <thead><tr><th>Área</th><th>Módulos y para qué sirven</th></tr></thead>
+    <tbody>
+      <tr><td>Panel</td><td><strong>Tablero:</strong> indicadores, avisos, acciones rápidas y primeros pasos.</td></tr>
+      <tr><td>Producción</td><td><strong>Siembra, Engorde, Ordeño, Fichas de animales y Cosecha y beneficio.</strong></td></tr>
+      <tr><td>Costos y resultado</td><td><strong>Centros de costo y NIC 41, Consolidado y rentabilidad, Liquidez y balance.</strong></td></tr>
+      <tr><td>Gestión</td><td><strong>Gerencia, Compras, Gastos, Ventas y Personal y nómina.</strong></td></tr>
+      <tr><td>Almacén y campo</td><td><strong>Inventario y bodega:</strong> existencias, kardex, maquinaria y recetas.</td></tr>
+      <tr><td>Análisis y sistema</td><td><strong>Informes y exportación, Planes y cotizador, Datos, ayuda y ajustes.</strong></td></tr>
+    </tbody>
+  </table>
+  <div class="nota"><strong>Complemento audiovisual:</strong> el video
+    <em>Costear Agrícola 2.0 · explicativo</em> (1:32) recorre las mismas pantallas en
+    menos de dos minutos. Está en esta carpeta como
+    <code>Costear-Agricola-2.0-Video-explicativo.mp4</code>.</div>
+  <p style="margin-top:10px;font-size:10px;color:#8aa3a6">Las capturas de esta guía
+    usan los datos de ejemplo de la aplicación. Versión del documento: 2.0 ·
+    Diciembre 2026 · Producto: Costear Agrícola 2.0 · Autor: Alejandro Carnevali.</p>
+</section>
+
+<nav class="indice">
+  <h2>Contenido</h2>
+  <p>16 capítulos · uso paso a paso, bondades, preguntas frecuentes y checklist.</p>
+  <ol>
+    <li><a href="#c1"><span>Qué es y qué bondades ofrece</span><b>01</b></a></li>
+    <li><a href="#c2"><span>Primeros pasos</span><b>02</b></a></li>
+    <li><a href="#c3"><span>Tablero</span><b>03</b></a></li>
+    <li><a href="#c4"><span>Siembra y cultivos</span><b>04</b></a></li>
+    <li><a href="#c5"><span>Engorde y semovientes</span><b>05</b></a></li>
+    <li><a href="#c6"><span>Ordeño y lechería</span><b>06</b></a></li>
+    <li><a href="#c7"><span>Fichas de animales</span><b>07</b></a></li>
+    <li><a href="#c8"><span>Cosecha y beneficio</span><b>08</b></a></li>
+    <li><a href="#c9"><span>Inventario, kardex y recetas</span><b>09</b></a></li>
+    <li><a href="#c10"><span>Personal y nómina</span><b>10</b></a></li>
+    <li><a href="#c11"><span>Centros de costo y NIC 41</span><b>11</b></a></li>
+    <li><a href="#c12"><span>Compras y gastos</span><b>12</b></a></li>
+    <li><a href="#c13"><span>Ventas e ingresos</span><b>13</b></a></li>
+    <li><a href="#c14"><span>Informes y exportación</span><b>14</b></a></li>
+    <li><a href="#c15"><span>Datos, ayuda y respaldo</span><b>15</b></a></li>
+    <li><a href="#c16"><span>Preguntas, límites y checklist</span><b>16</b></a></li>
+  </ol>
+</nav>
+
+<section class="capitulo" id="c1">
+  <div class="capitulo__numero">Sección 01</div>
+  <h2>Qué es y qué bondades ofrece</h2>
+  <p><strong>Costear Agrícola 2.0</strong> es una edición independiente para fincas y
+    unidades de producción agropecuaria. Vive en un solo archivo HTML, se abre en el
+    navegador y guarda sus datos en el mismo equipo. No necesita instalación ni
+    conexión a internet para registrar y calcular; las tasas BCV y USDT tienen una
+    API local opcional con respaldo directo en fuentes públicas.</p>
+  <p>Reúne en un mismo lugar la producción vegetal, la carne, la leche y las finanzas:
+    costos por lote, corral y hato; inventario con kardex; recetas que descuentan
+    insumos; producción real y transformaciones; nómina; centros de costo por etapa y
+    UAB; y una lectura de activos biológicos bajo NIC 41.</p>
+  <figure>
+    <img src="capturas/inicio.png" alt="Pantalla de inicio de Costear Agrícola 2.0">
+    <figcaption>La portada reúne la identidad de Costear Agrícola, las tasas y el acceso al tablero.</figcaption>
+  </figure>
+  <h3>Sus bondades principales</h3>
+  <ul>
+    <li><strong>Un solo archivo:</strong> se copia, se comparte y se abre sin instalar nada.</li>
+    <li><strong>Datos en su equipo:</strong> la información se guarda en el navegador; no se envía a ningún servidor. Solo se consultan las tasas a la API local o a las fuentes públicas.</li>
+    <li><strong>Tasas automáticas:</strong> BCV USD/EUR y USDT con actualización al abrir y cada 30 minutos, botón de actualización, edición manual y respaldo directo si la API local no está disponible.</li>
+    <li><strong>Múltiples fincas:</strong> asigne lotes, corrales, hatos, inventario, personal y movimientos a cada finca y filtre toda la operación.</li>
+    <li><strong>Costos verificables:</strong> costo por hectárea, por kilo, por litro, por kilogramo ganado, margen, equilibrio y UAB.</li>
+    <li><strong>Trazabilidad:</strong> producción real por lote, inventario por lote y transformaciones; en ganado, fichas individuales por arete.</li>
+    <li><strong>Menos trabajo repetido:</strong> las compras actualizan inventario y costo promedio; las recetas descuentan insumos; las ventas pueden descontar producto cosechado.</li>
+    <li><strong>Avisos para actuar:</strong> stock bajo o agotado, mantenimiento, cuentas por pagar, cartera vencida, nómina pendiente y producción real pendiente.</li>
+    <li><strong>Informes listos:</strong> Excel y PDF generados en el propio equipo para compartir con el contador, el banco o el equipo de campo.</li>
+    <li><strong>Respaldo y migración:</strong> exportación e importación de JSON con validación; acepta respaldos de la versión 1.0.</li>
+    <li><strong>Uso en campo:</strong> menú lateral, modo móvil, búsquedas, tema claro u oscuro y ayuda integrada.</li>
+  </ul>
+</section>
+
+<section class="capitulo" id="c2">
+  <div class="capitulo__numero">Sección 02</div>
+  <h2>Primeros pasos</h2>
+  <p>Esta es la ruta mínima para empezar a trabajar con datos propios. Tómese unos
+    minutos: si los datos base están bien, los costos y los avisos serán confiables.</p>
+  <div class="pasos">
+    <ol>
+      <li><strong>Abra la aplicación:</strong> ejecute <code>abrir-costear-agricola.cmd</code>
+        o abra <code>costear-agricola.html</code> en Chrome o Edge. Use siempre el mismo
+        archivo y el mismo navegador para conservar sus datos.</li>
+      <li><strong>Cree sus fincas:</strong> en <strong>Datos, ayuda y ajustes</strong>
+        registre cada finca con ubicación, responsable y hectáreas. Use el selector
+        <strong>Finca</strong> de la barra superior para filtrar.</li>
+      <li><strong>Cree sus unidades productivas:</strong> lotes agrícolas en
+        <strong>Siembra</strong>, corrales en <strong>Engorde</strong> y hatos en
+        <strong>Ordeño</strong>. Cargue superficie, cabezas, pesos, producción esperada
+        y precios.</li>
+      <li><strong>Cargue el inventario:</strong> en <strong>Inventario y bodega</strong>
+        cree cada ítem o regístrelo al comprar. Verifique unidades, costo unitario y
+        mínimo de reposición.</li>
+      <li><strong>Registre personal y fichas:</strong> en <strong>Personal y nómina</strong>
+        cargue trabajadores y salarios; en <strong>Fichas de animales</strong> cree las
+        fichas o cárguelas desde cada corral.</li>
+      <li><strong>Empiece a operar:</strong> registre labores, aplicaciones, ordeños,
+        eventos, compras, gastos y ventas del día.</li>
+      <li><strong>Revise y respalde:</strong> consulte el <strong>Tablero</strong>,
+        descargue un informe y guarde un respaldo JSON fuera del equipo.</li>
+    </ol>
+  </div>
+  <div class="nota"><strong>Consejo:</strong> si está evaluando el sistema, empiece con
+    los datos de ejemplo. Si va a registrar información real, cargue primero sus
+    fincas y lotes y después reemplace la demostración. La opción
+    <strong>Restaurar datos de ejemplo</strong> pide confirmación y borra lo actual.</div>
+  <div class="peligro"><strong>Importante:</strong> la información vive en el
+    almacenamiento local de este navegador. Si borra los datos del navegador, cambia
+    de equipo o limpia el perfil, pierde la información. Descargue respaldos con
+    frecuencia y guárdelos fuera del equipo.</div>
+  <h3>Qué verá al abrir</h3>
+  <p>La cabecera muestra la finca activa, la moneda, la tasa BCV, el margen objetivo,
+    los accesos a <strong>Tasas</strong>, <strong>CSV</strong>,
+    <strong>Respaldo</strong> y <strong>Modo oscuro</strong>. Debajo está el menú de
+    módulos, agrupado en Panel, Producción, Costos y resultado, Gestión, Almacén y
+    campo, y Análisis y sistema. La franja de tasas (BCV USD, BCV EUR y USDT) se
+    actualiza con internet y conserva los últimos valores cuando no hay conexión.</p>
+</section>
+
+<section class="capitulo" id="c3">
+  <div class="capitulo__numero">Sección 03</div>
+  <h2>Tablero</h2>
+  <figure>
+    <img src="capturas/tablero.png" alt="Tablero de Costear Agrícola con KPIs y avisos">
+    <figcaption>El tablero resume ingresos, costos, resultado, caja, cartera, inventario y avisos de la finca.</figcaption>
+  </figure>
+  <p>El tablero es la pantalla para decidir rápido. Elija el <strong>Período de
+    análisis</strong> (todo el histórico, mes en curso, mes anterior, últimos 30 días
+    o año en curso) y la finca; las tarjetas y el gráfico se recalculan.</p>
+  <h3>Qué mide</h3>
+  <ul>
+    <li><strong>Ingresos por ventas:</strong> total vendido en el período y cantidad de ventas.</li>
+    <li><strong>Costos y gastos del período:</strong> costo de lo vendido más gastos registrados.</li>
+    <li><strong>Resultado del período:</strong> ingresos menos costo de ventas y gastos.</li>
+    <li><strong>Margen bruto:</strong> margen sobre las ventas del período.</li>
+    <li><strong>Caja del período:</strong> cobrado menos compras y gastos pagados.</li>
+    <li><strong>Por cobrar y por pagar:</strong> saldos pendientes de clientes, compras y gastos.</li>
+    <li><strong>Inventario valorizado:</strong> existencia por costo promedio.</li>
+  </ul>
+  <p>La tarjeta <strong>Avisos y oportunidades</strong> prioriza lo que pide atención.
+    Cada aviso tiene un botón <strong>Ir</strong> que lleva al módulo que lo resuelve.
+    <strong>Acciones rápidas</strong> abre los formularios que más se usan y
+    <strong>Producción real frente a la proyección</strong> compara cosechado contra
+    esperado, con semáforo y costo por kilo real.</p>
+  <div class="nota"><strong>Primeros pasos:</strong> la lista inferior del tablero
+    muestra lo que falta configurar. Al marcar todo, la finca está lista para operar.</div>
+</section>
+
+<section class="capitulo" id="c4">
+  <div class="capitulo__numero">Sección 04</div>
+  <h2>Siembra y cultivos</h2>
+  <figure>
+    <img src="capturas/siembra.png" alt="Módulo Siembra con lotes, costos y estructura por rubro">
+    <figcaption>Siembra calcula costo total, costo por hectárea y kilo, precio sugerido y estructura por rubro.</figcaption>
+  </figure>
+  <p>Cree sus lotes con <strong>Nuevo lote agrícola</strong>: nombre, finca, cultivo,
+    ciclo (transitorio o perenne), superficie, rendimiento esperado, precio de mercado
+    y fecha de siembra. Cada lote se puede editar; se elimina solo cuando aún no
+    tiene movimientos ni cosechas.</p>
+  <h3>Registrar labores y costos</h3>
+  <div class="pasos">
+    <ol>
+      <li>Elija el <strong>lote</strong> y el <strong>rubro</strong> (estudio o preparación
+        de suelos, siembra, fertilizantes, fumigaciones, mano de obra, maquinaria,
+        herramientas, riego, planta de agua, servicios, cosecha o almacenamiento).</li>
+      <li>Indique <strong>naturaleza contable</strong>, <strong>fecha</strong> y
+        <strong>etapa biológica</strong> (presiembra, siembra, mantenimiento, cosecha,
+        almacén o general; se completa según el rubro).</li>
+      <li>Escriba la <strong>descripción</strong> y el <strong>monto</strong> en la
+        moneda base (USD).</li>
+      <li>Si descontó un insumo, elija el ítem y la cantidad. El sistema valida que la
+        existencia alcance, descuenta del inventario y deja el kardex.</li>
+      <li>Pulse <strong>Registrar costo agrícola</strong>.</li>
+    </ol>
+  </div>
+  <div class="nota"><strong>Cómo se calcula:</strong> costo por hectárea = costo del lote
+    / hectáreas; costo por kilo = costo / producción considerada; precio sugerido =
+    costo por kilo × (1 + margen objetivo). Si registra una cosecha real, la
+    producción considerada pasa a ser la cosechada.</div>
+  <p>En la tabla de lotes encontrará también el costo por kilo, el precio de venta
+    sugerido y el punto de equilibrio en kg/ha. La <strong>bitácora</strong> conserva
+    cada labor y permite eliminarla; si había descontado inventario, la existencia se
+    devuelve. La <strong>etapa</strong> alimenta el reporte de centros de costo del
+    capítulo 11.</p>
+</section>
+
+<section class="capitulo" id="c5">
+  <div class="capitulo__numero">Sección 05</div>
+  <h2>Engorde y semovientes</h2>
+  <figure>
+    <img src="capturas/engorde.png" alt="Módulo Engorde con corrales, GMD y margen">
+    <figcaption>Engorde controla cabezas, pesos, ganancia media diaria, costo por kg ganado y margen proyectado.</figcaption>
+  </figure>
+  <p>Use <strong>Nuevo corral / lote</strong> para cargar nombre, finca, especie, etapa
+    (cría, levante o engorde), cabezas, peso inicial y actual, días en el lote y
+    precios de compra y venta por kilo. El corral puede editarse; se elimina solo si
+    no tiene movimientos ni fichas.</p>
+  <h3>Tipos de registro</h3>
+  <ul>
+    <li><strong>Gasto operativo:</strong> alimento, sanidad, mano de obra, cercos y servicios. Afecta el costo y la estructura por rubro.</li>
+    <li><strong>Pesaje:</strong> actualiza el peso promedio del corral; si tiene fichas, las sincroniza.</li>
+    <li><strong>Mortalidad o baja:</strong> descuenta cabezas y deja constancia.</li>
+  </ul>
+  <div class="nota"><strong>Cómo se calcula:</strong> GMD = (peso actual − peso inicial)
+    / días; costo por kg ganado = gastos operativos / kg ganados; valor de venta =
+    cabezas × peso actual × precio de venta; margen = valor de venta − costo de compra
+    − gastos.</div>
+  <p>La tabla de corrales muestra la ganancia media diaria, el costo total (compra más
+    gastos), el costo por kg ganado, el valor de venta estimado y el margen. La
+    bitácora permite eliminar gastos; los pesajes y las bajas no se eliminan: se
+    corrigen con un nuevo registro para no perder la trazabilidad.</p>
+</section>
+
+<section class="capitulo" id="c6">
+  <div class="capitulo__numero">Sección 06</div>
+  <h2>Ordeño y lechería</h2>
+  <figure>
+    <img src="capturas/ordeno.png" alt="Módulo Ordeño con hatos, litros y costo por litro">
+    <figcaption>Ordeño separa producción, autoconsumo y gastos para conocer el costo real del litro.</figcaption>
+  </figure>
+  <p>Cree cada hato o sala con <strong>Nuevo hato / sala</strong>: nombre, finca, vacas
+    en ordeño, vacas secas, vaquillas de reemplazo, precio de venta por litro y
+    depreciación mensual. El hato puede editarse; se elimina solo si no tiene
+    registros.</p>
+  <div class="pasos">
+    <ol>
+      <li>Elija <strong>Producción diaria de leche</strong>, el hato y la fecha.</li>
+      <li>Escriba litros <strong>AM</strong> y <strong>PM</strong>, y el
+        <strong>autoconsumo</strong> si la leche se destina a la cría.</li>
+      <li>Registre la nota o destino y pulse <strong>Registrar ordeño</strong>.</li>
+      <li>Para un gasto, elija <strong>Gasto operativo de lechería</strong>, rubro y
+        monto; también se refleja en el costo del litro.</li>
+    </ol>
+  </div>
+  <div class="nota"><strong>Cómo se calcula:</strong> costo por litro = (gastos del hato
+    + depreciación) / litros; ingreso bruto = litros × precio por litro; margen por
+    litro = precio promedio − costo por litro. La tabla de hatos muestra además el
+    promedio de litros por vaca y el margen mensual.</div>
+  <p>La producción total incluye autoconsumo y se compara con el precio de venta. El
+    tablero de lechería también muestra el peso del concentrado sobre el ingreso. Use
+    el campo <strong>Finca</strong> al crear el hato para que el filtro global de
+    fincas funcione correctamente.</p>
+</section>
+
+<section class="capitulo" id="c7">
+  <div class="capitulo__numero">Sección 07</div>
+  <h2>Fichas de animales</h2>
+  <figure>
+    <img src="capturas/animales.png" alt="Módulo Fichas de animales con registro y evento individual">
+    <figcaption>Cada animal tiene un arete y un historial; el corral conserva el costo agregado.</figcaption>
+  </figure>
+  <p>Las fichas llevan la trazabilidad individual. Cada animal tiene arete (único),
+    corral, especie, raza, sexo, categoría, nacimiento, peso, estado y notas. Si un
+    corral ya existe y no tiene fichas, use <strong>Cargar fichas del corral</strong>:
+    el sistema crea una ficha por cada cabeza faltante.</p>
+  <h3>Registrar eventos</h3>
+  <ul>
+    <li><strong>Pesaje:</strong> actualiza el peso del animal, recalcula el promedio y las cabezas del corral.</li>
+    <li><strong>Sanidad, reproducción o alimentación:</strong> dejan constancia; si escribe un costo, se carga al corral como gasto operativo.</li>
+    <li><strong>Venta, muerte o baja:</strong> cambian el estado del animal y retiran la cabeza del corral.</li>
+  </ul>
+  <div class="nota"><strong>Sincronización:</strong> el corral usa el promedio de los
+    animales activos. Al registrar un pesaje o una salida, el peso promedio y el
+    número de cabezas se actualizan. Al editar el corral, el sistema reconcilia las
+    fichas activas.</div>
+  <p>La tabla <strong>Inventario individual</strong> permite buscar por arete, raza o
+    lote y filtrar por estado. El <strong>Historial de eventos</strong> conserva los
+    últimos 200 movimientos. Los costos de sanidad o alimentación registrados en la
+    ficha se suman al margen real del corral.</p>
+</section>
+
+<section class="capitulo" id="c8">
+  <div class="capitulo__numero">Sección 08</div>
+  <h2>Cosecha y beneficio</h2>
+  <figure>
+    <img src="capturas/produccion.png" alt="Módulo Cosecha y beneficio con formularios y proyección">
+    <figcaption>Cosecha registra producción real, costo real por kilo y transformaciones con prorrateo.</figcaption>
+  </figure>
+  <p>En <strong>Registrar cosecha</strong> elija el lote, la fecha, el producto, la
+    cantidad en kilogramos, la calidad y el precio de referencia. El campo
+    <strong>Costo unitario</strong> puede quedar en 0: el sistema lo calcula con el
+    costo acumulado del lote y la producción real. Si deja marcada
+    <strong>Ingresar al inventario</strong>, crea o suma el producto cosechado con su
+    lote y su costo promedio.</p>
+  <h3>Transformación o beneficio</h3>
+  <p>Elija el <strong>producto de origen</strong> (cosechado o transformado con
+    existencia), la cantidad a consumir, el nombre y la unidad del producto terminado
+    y la cantidad obtenida. Indique el costo del proceso; el costo unitario de salida
+    se prorratea y el origen se descuenta del inventario con su kardex.</p>
+  <div class="nota"><strong>Cómo se calcula:</strong> costo unitario de salida =
+    (cantidad de origen × costo unitario de origen + costo del proceso) / cantidad
+    obtenida. El sistema conserva origen, consumo, producto terminado y lote.</div>
+  <p>La tabla <strong>Proyección por lote</strong> compara producción esperada y real,
+    costo acumulado y costo por kilo. En <strong>Cosechas registradas</strong> puede
+    eliminar una cosecha; si había ingresado a inventario, se descuenta la existencia,
+    con validación. Las transformaciones y el inventario por lote se ven en las
+    tablas inferiores.</p>
+</section>
+
+<section class="capitulo" id="c9">
+  <div class="capitulo__numero">Sección 09</div>
+  <h2>Inventario, kardex y recetas</h2>
+  <figure>
+    <img src="capturas/inventario.png" alt="Módulo Inventario y bodega con ítems, movimientos y kardex">
+    <figcaption>La bodega valora existencias a costo promedio y conserva cada movimiento en el kardex.</figcaption>
+  </figure>
+  <p>Cree ítems con <strong>Nuevo ítem de inventario</strong>: nombre, unidad, tipo
+    (insumo, cosecha o transformado), categoría, existencia inicial, costo unitario,
+    mínimo de reposición, proveedor, finca y lote opcional para cosechas. La
+    existencia inicial genera el asiento de apertura del kardex.</p>
+  <h3>Tipos de movimiento</h3>
+  <table>
+    <thead><tr><th>Operación</th><th>Qué hace</th></tr></thead>
+    <tbody>
+      <tr><td>Entrada</td><td>Suma existencia, recalcula el costo promedio ponderado y registra el kardex.</td></tr>
+      <tr><td>Salida</td><td>Valida que haya existencia suficiente; si no, no descuenta y avisa.</td></tr>
+      <tr><td>Ajuste</td><td>Fija la existencia contada tras un conteo físico y registra la diferencia.</td></tr>
+      <tr><td>Receta</td><td>Descuenta varios insumos a la vez, valida existencias y carga el costo al lote.</td></tr>
+    </tbody>
+  </table>
+  <h3>Recetas de aplicación (bombadas)</h3>
+  <p>El editor guarda una mezcla reutilizable: nombre, notas, insumos y cantidades por
+    aplicación. Al <strong>Aplicar receta</strong> elija lote, número de aplicaciones,
+    fecha, costo de mano de obra, rubro y etapa. El sistema verifica que todos los
+    insumos pertenezcan a la finca del lote y tengan existencia; si falta alguno, no
+    hace ningún consumo parcial. El costo resultante queda en la bitácora de Siembra
+    con su fecha y etapa.</p>
+  <div class="nota"><strong>Kardex:</strong> cada fila conserva fecha, ítem, tipo,
+    cantidad, costo unitario, saldo y nota. Los filtros permiten revisar un ítem
+    específico o buscar por texto. Las recetas ya aplicadas no se eliminan mientras
+    tengan movimientos: se ajustan, para conservar la trazabilidad.</div>
+</section>
+
+<section class="capitulo" id="c10">
+  <div class="capitulo__numero">Sección 10</div>
+  <h2>Personal y nómina</h2>
+  <figure>
+    <img src="capturas/nomina.png" alt="Módulo Personal y nómina con planilla, adelantos y trabajadores">
+    <figcaption>La planilla prorratea el salario por días, descuenta adelantos y registra el gasto pendiente hasta el pago.</figcaption>
+  </figure>
+  <p>Registre trabajadores con nombre, cédula, cargo, salario mensual, frecuencia de
+    pago (semanal, quincenal o mensual), finca y estado. El salario se prorratea por
+    los días del período sobre base 30 días.</p>
+  <h3>Generar una planilla</h3>
+  <div class="pasos">
+    <ol>
+      <li>Indique <strong>Desde</strong> y <strong>Hasta</strong>, la
+        <strong>frecuencia</strong> y la <strong>fecha de pago</strong>.</li>
+      <li>Pulse <strong>Vista previa</strong> para revisar bruto, adelantos y neto por
+        trabajador.</li>
+      <li>Pulse <strong>Generar nómina</strong>. Se crea el gasto de Personal en estado
+        pendiente y se descuentan los adelantos con saldo.</li>
+      <li>Cuando esté conforme, pulse <strong>Pagar</strong> en la planilla. El gasto
+        pasa a pagado y afecta la caja; no se duplica.</li>
+    </ol>
+  </div>
+  <p>Los <strong>adelantos</strong> se registran en su formulario: se crean con saldo
+    pendiente y se descuentan en la siguiente nómina del trabajador. En el criterio
+    de caja gerencial, el adelanto se registra como gasto de Personal al entregarse y
+    la nómina descuenta solo el neto. Una nómina generada no se vuelve a generar para
+    el mismo período y frecuencia.</p>
+  <div class="nota"><strong>Control:</strong> el indicador <strong>Nómina pendiente de
+    pago</strong> muestra el neto de las planillas no pagadas; <strong>Adelantos por
+    descontar</strong> muestra el saldo vivo de los trabajadores.</div>
+</section>
+
+<section class="capitulo" id="c11">
+  <div class="capitulo__numero">Sección 11</div>
+  <h2>Centros de costo y NIC 41</h2>
+  <figure>
+    <img src="capturas/costos.png" alt="Módulo Centros de costo y NIC 41 con UAB y valor razonable">
+    <figcaption>Los costos agrícolas se agrupan por etapa biológica y la ganadería se mide en UAB.</figcaption>
+  </figure>
+  <p>Esta pantalla es una lectura gerencial de los costos. Los gastos operativos
+    registrados se distribuyen entre cultivos (por hectárea) y ganadería (por UAB).
+    Ajuste el <strong>Porcentaje a ganadería</strong> y el sistema recalcula en
+    pantalla; el valor queda guardado en el equipo.</p>
+  <h3>Qué muestra</h3>
+  <ul>
+    <li><strong>Costos agrícolas por etapa:</strong> presiembra, siembra,
+      mantenimiento, cosecha, almacén y generales, con costo directo, indirecto
+      asignado y total por lote.</li>
+    <li><strong>Centros ganaderos:</strong> cabezas, peso, UAB (1 UAB = 450 kg de peso
+      vivo), costo directo, indirecto asignado, total, valor razonable y diferencia.</li>
+    <li><strong>Activos biológicos:</strong> cultivos en desarrollo y ganado, con costo
+      acumulado, valor razonable y diferencia.</li>
+  </ul>
+  <div class="nota"><strong>Cómo se calcula:</strong> UAB = cabezas × peso actual / 450.
+    Costo directo ganadero = compra de semovientes + gastos del corral. Valor
+    razonable = producción esperada o real × precio para cultivos; cabezas × peso ×
+    precio de venta para ganado. La diferencia es valor razonable − costo total.</div>
+  <div class="peligro"><strong>Uso gerencial:</strong> NIC 41 y los centros de costo
+    son una aproximación de gestión con precios de mercado local que usted ingresa.
+    No sustituyen una valoración auditada ni una declaración tributaria.</div>
+</section>
+
+<section class="capitulo" id="c12">
+  <div class="capitulo__numero">Sección 12</div>
+  <h2>Compras y gastos</h2>
+  <figure>
+    <img src="capturas/compras.png" alt="Módulo Compras con registro, inventario y proveedores">
+    <figcaption>Una compra puede sumar inventario, actualizar el costo promedio y quedar pendiente de pago.</figcaption>
+  </figure>
+  <p><strong>Compras</strong> registra proveedor, categoría, fecha, finca, descripción,
+    cantidad, costo unitario, estado y el ítem de inventario que se suma. Si el ítem
+    pertenece a otra finca, el sistema lo avisa; use el mismo selector de finca. La
+    compra genera cuentas por pagar mientras esté pendiente y el botón
+    <strong>Pagar</strong> la cierra.</p>
+  <p><strong>Gastos</strong> registra alquileres, servicios, transporte,
+    administración, mantenimiento, impuestos, personal y otros. También tiene estado
+    pagado o pendiente. Los gastos originados por adelantos o nómina no se eliminan
+    desde Gastos para no romper la relación con Personal; use el módulo de nómina.</p>
+</section>
+
+<section class="capitulo" id="c13">
+  <div class="capitulo__numero">Sección 13</div>
+  <h2>Ventas e ingresos</h2>
+  <p><strong>Ventas</strong> registra línea (cultivo, leche, ganado u otros), fecha,
+    finca, producto, cliente, cantidad, precio y costo. Si elige un
+    <strong>producto del inventario</strong>, el sistema descuenta la existencia, valida
+    que alcance y toma el costo promedio; el campo de costo queda calculado. La venta
+    cobrada o pendiente alimenta la cartera y el tablero.</p>
+  <figure>
+    <img src="capturas/ventas.png" alt="Módulo Ventas con producto, costo, margen y cartera">
+    <figcaption>Las ventas pueden descontar producto cosechado o transformado del inventario y calcular el costo real.</figcaption>
+  </figure>
+  <div class="nota"><strong>Regla de oro:</strong> registro cada movimiento en una sola
+    parte (compra, gasto o venta) y deje que la app conecte inventario, costos y
+    cartera. No duplique el mismo gasto en dos módulos.</div>
+</section>
+
+<section class="capitulo" id="c14">
+  <div class="capitulo__numero">Sección 14</div>
+  <h2>Informes y exportación</h2>
+  <figure>
+    <img src="capturas/reportes.png" alt="Módulo Informes y exportación con tarjetas Excel y PDF">
+    <figcaption>Los informes se generan en el equipo y se descargan en Excel (XLSX) o PDF.</figcaption>
+  </figure>
+  <p>En <strong>Informes y exportación</strong> encontrará tarjetas con botones
+    <strong>Excel</strong> y <strong>PDF</strong> para:</p>
+  <ul>
+    <li>Resumen ejecutivo.</li>
+    <li>Siembra y cosechas.</li>
+    <li>Ganado y leche.</li>
+    <li>Compras, gastos y ventas.</li>
+    <li>Inventario y kardex.</li>
+    <li>Fichas de animales.</li>
+    <li>Personal y nómina.</li>
+    <li>Centros de costo y NIC 41.</li>
+  </ul>
+  <p>El botón <strong>Descargar libro</strong> genera un Excel completo con las hojas de
+    resumen, producción, gestión, inventario, kardex, fichas, eventos, trabajadores,
+    adelantos, nóminas y centros de costo (19 hojas). Los valores de los informes se
+    exportan en dólares para facilitar la comparación; la moneda de pantalla no cambia
+    los datos guardados.</p>
+  <div class="nota"><strong>Buen uso:</strong> revise el período y la finca activos
+    antes de exportar, porque los informes respetan esos filtros. Para respaldar, use
+    <strong>Respaldo</strong> en la cabecera o el botón de
+    <strong>Datos, ayuda y ajustes</strong>: descarga un JSON con todo el estado.</div>
+</section>
+
+<section class="capitulo" id="c15">
+  <div class="capitulo__numero">Sección 15</div>
+  <h2>Datos, ayuda y respaldo</h2>
+  <figure>
+    <img src="capturas/config.png" alt="Módulo Datos, ayuda y ajustes con fincas y respaldo">
+    <figcaption>Desde aquí se administran las fincas, el respaldo, la guía integrada y la seguridad de los datos.</figcaption>
+  </figure>
+  <p>En <strong>Datos, ayuda y ajustes</strong> puede registrar y editar fincas, ver el
+    resumen de datos del sistema, descargar respaldo JSON o CSV, importar un respaldo
+    validado, restaurar los datos de ejemplo (con confirmación), cambiar el tema y
+    consultar la ayuda integrada.</p>
+  <h3>Respaldo e importación</h3>
+  <ul>
+    <li><strong>Descargar respaldo JSON:</strong> guarda el estado completo, con versión y colecciones.</li>
+    <li><strong>Importar JSON:</strong> verifica que sea un respaldo de Costear Agrícola y normaliza los campos; si viene de la versión 1.0, crea una finca inicial y conserva los registros.</li>
+    <li><strong>Restaurar datos de ejemplo:</strong> reemplaza todo con la demostración. Descargue antes un respaldo si tiene información importante.</li>
+  </ul>
+  <h3>Tasas automáticas (BCV y USDT)</h3>
+  <p>Al abrir la aplicación y cada 30 minutos se actualizan <strong>BCV USD</strong>,
+    <strong>BCV EUR</strong> y <strong>USDT</strong>. Primero se consulta la API local de
+    Costear Tasas (<code>127.0.0.1:4178/api/tasas</code>); si no está disponible, la
+    aplicación consulta directamente las fuentes públicas de BCV y de USDT P2P. En el
+    panel <strong>Tasas</strong> puede actualizar al instante, editar los valores a
+    mano, activar o desactivar la actualización automática y cambiar la URL de la API.
+    Las tasas y su origen quedan guardados en el respaldo JSON.</p>
+  <div class="nota"><strong>Privacidad:</strong> la app no envía información de su finca ni credenciales; solo consulta tasas a la API local o a las fuentes públicas. No tiene cuentas ni sincronización en la nube. La seguridad de la información depende de cuidar el equipo, el navegador y los respaldos.</div>
+  <p><strong>Ayuda integrada:</strong> la guía explica los primeros pasos, el costo
+    por kilo o litro, las recetas, las fichas, la nómina, los centros de costo y el
+    glosario. En el teléfono use el botón <strong>Módulos</strong> para abrir el menú;
+    en escritorio el menú permanece visible. El botón <strong>Modo oscuro</strong> se
+    recuerda en el siguiente inicio.</p>
+</section>
+
+<section class="capitulo" id="c16">
+  <div class="capitulo__numero">Sección 16</div>
+  <h2>Preguntas, límites y checklist</h2>
+  <h3>Preguntas frecuentes</h3>
+  <ul>
+    <li><strong>¿Necesito internet?</strong> No para registrar ni calcular. Las tasas
+      automáticas usan internet cuando está disponible; sin conexión se conservan las
+      últimas tasas guardadas y el respaldo y los informes se generan en el equipo.</li>
+    <li><strong>¿Dónde están mis datos?</strong> En el almacenamiento local del
+      navegador de este equipo. Si borra los datos del navegador, se pierden; por eso
+      el respaldo JSON es obligatorio.</li>
+    <li><strong>¿Puedo usar el mismo archivo en otra computadora?</strong> Sí, copie el
+      HTML o abra una copia y use <strong>Importar respaldo</strong> con el JSON.</li>
+    <li><strong>¿Es multiusuario?</strong> No. Está pensado para trabajar en un solo
+      equipo a la vez; si dos personas lo usan, coordinen para no sobrescribir datos.</li>
+    <li><strong>¿Calcula impuestos?</strong> Maneja la gestión y la moneda; para
+      impuestos específicos use el sistema fiscal o consulte a su contador.</li>
+    <li><strong>¿Qué es UAB?</strong> La unidad animal bovina: 450 kg de peso vivo.
+      Sirve para distribuir costos entre hatos y corrales.</li>
+    <li><strong>¿Qué significa NIC 41 aquí?</strong> Es una lectura gerencial del
+      activo biológico a valor razonable de mercado local frente a su costo. No es una
+      auditoría.</li>
+  </ul>
+  <div class="pasos">
+    <ol>
+      <li>Crear la finca y verificar el filtro global.</li>
+      <li>Cargar lotes, corrales y hatos con datos reales.</li>
+      <li>Cargar inventario y revisar las alertas de stock.</li>
+      <li>Registrar trabajadores y, si aplica, una receta.</li>
+      <li>Generar o cargar fichas de animales y probar un evento.</li>
+      <li>Registrar una compra, un gasto y una venta de prueba.</li>
+      <li>Registrar una cosecha y probar una transformación.</li>
+      <li>Revisar el tablero, descargar el libro Excel y guardar un respaldo.</li>
+    </ol>
+  </div>
+  <div class="peligro"><strong>Límites:</strong> no es un sistema multiusuario ni una
+    contabilidad auditada; las fichas individuales se aplican a corrales de semovientes
+    y el ordeño sigue por hato; el inventario usa costo promedio en unidades y no
+    maneja múltiples depósitos; el clima en línea y una app móvil nativa son
+    mejoras futuras.</div>
+  <p><strong>Sobre la inspiración:</strong> Costear Agrícola es un producto propio.
+    Se inspiró en funciones públicas de gestión ganadera (trazabilidad individual,
+    multirebaño y reportes), en sistemas agrícolas de costos por finca, lote y ciclo, y
+    en la lectura de centros de costo, UAB y NIC 41 del taller de contabilidad
+    agropecuaria. No se copiaron código, textos, diseño ni marcas de terceros, y no
+    existe afiliación con esos productos.</p>
+  <p><strong>Gracias por usar Costear.</strong> Si este manual le ayudó, compártalo
+    con su equipo y mantenga siempre un respaldo reciente fuera del equipo.</p>
+  <p style="margin-top:14px;font-size:10px;color:#8aa3a6">Costear Agrícola 2.0 ·
+    Manual de uso y bondades · Diciembre 2026 · Alejandro Carnevali · © 2026 · Todos
+    los derechos reservados.</p>
+</section>
+
+</main>
+
+</body>
+</html>

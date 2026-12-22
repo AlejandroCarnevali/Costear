@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="1080" height="1080" role="img" aria-label="Costear">
+  <defs>
+    <linearGradient id="fondo" x1="6" y1="4" x2="58" y2="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#149a80"/>
+      <stop offset="0.52" stop-color="#0c6f5c"/>
+      <stop offset="1" stop-color="#063b33"/>
+    </linearGradient>
+    <radialGradient id="luz" cx="22" cy="17" r="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#c4ffef" stop-opacity="0.30"/>
+      <stop offset="0.46" stop-color="#54e8c8" stop-opacity="0.07"/>
+      <stop offset="1" stop-color="#54e8c8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="vineta" cx="45" cy="50" r="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0.38" stop-color="#021c18" stop-opacity="0"/>
+      <stop offset="1" stop-color="#021c18" stop-opacity="0.42"/>
+    </radialGradient>
+    <filter id="sombra" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="1.4" stdDeviation="1.25" flood-color="#001d18" flood-opacity="0.52"/>
+    </filter>
+  </defs>
+
+  <rect width="64" height="64" fill="url(#fondo)"/>
+  <rect width="64" height="64" fill="url(#luz)"/>
+  <rect width="64" height="64" fill="url(#vineta)"/>
+
+  <!-- Monograma Costear: C blanca y barras doradas, ampliado para el formato circular. -->
+  <g transform="translate(32 32) scale(1.36) translate(-32 -32)" filter="url(#sombra)">
+    <path d="M42 21.5a15.5 15.5 0 1 0 0 21" fill="none" stroke="#ffffff" stroke-width="5.2" stroke-linecap="round"/>
+    <path d="M37 40v4M42 35.5v8.5M47 31v13" stroke="#f3d18a" stroke-width="3" stroke-linecap="round"/>
+  </g>
+</svg>

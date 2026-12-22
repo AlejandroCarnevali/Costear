@@ -1,0 +1,232 @@
+  // ---------------------------------------------------------- costos y recetas
+
+  const UNIDADES_INSUMO = ['kg', 'litro', 'unidad', 'caja', 'metro'];
+  const CATEGORIAS_INSUMO = ['Materia prima', 'Empaque', 'Servicio'];
+
+  let tabCostos = 'insumos';
+  let productoReceta = 0;
+
+  function insumoDe(id) {
+    return estado.insumos.filter(function (i) { return i.id === Number(id); })[0] || null;
+  }
+
+  function recetaDe(productoId) {
+    return estado.recetas.filter(function (r) { return r.producto_id === Number(productoId); });
+  }
+
+  function costoReceta(productoId) {
+    return recetaDe(productoId).reduce(function (s, r) {
+      const insumo = insumoDe(r.insumo_id);
+      return s + (insumo ? Math.round(r.cantidad * insumo.costo_cents) : 0);
+    }, 0);
+  }
+
+  function resumenCostos() {
+    const conReceta = estado.productos.filter(function (p) { return recetaDe(p.id).length > 0; });
+    const lineas = conReceta.map(function (p) {
+      const costo = costoReceta(p.id);
+      const margen = p.precio_cents > 0 ? ((p.precio_cents - costo) / p.precio_cents) * 100 : 0;
+      return { producto: p, costo: costo, margen: margen, markup: costo > 0 ? (p.precio_cents / costo - 1) * 100 : 0 };
+    });
+    return {
+      insumos: estado.insumos.length,
+      valorInventario: estado.insumos.reduce(function (s, i) { return s + i.stock * i.costo_cents; }, 0),
+      productosConReceta: conReceta.length,
+      lineas: lineas,
+      promedioMargen: lineas.length ? lineas.reduce(function (s, l) { return s + l.margen; }, 0) / lineas.length : 0,
+    };
+  }
+
+  function crearInsumo(datos) {
+    const no = permiso('costos.editar');
+    if (no) return fallo(no);
+    const nombre = String(datos.nombre || '').trim();
+    if (!nombre) return fallo('El nombre del insumo es obligatorio');
+    const codigo = String(datos.codigo || '').trim().toUpperCase() || 'INS-' + String(siguienteId('insumos')).padStart(3, '0');
+    if (estado.insumos.some(function (i) { return i.codigo === codigo; })) return fallo('Ese código ya existe');
+    const costo = Math.round(Number(datos.costo) * 100);
+    if (!isFinite(costo) || costo < 0) return fallo('El costo no es válido');
+    const stock = Number(datos.stock) || 0;
+    if (stock < 0) return fallo('El stock no puede ser negativo');
+    const unidad = UNIDADES_INSUMO.indexOf(datos.unidad) >= 0 ? datos.unidad : 'unidad';
+
+    const id = siguienteId('insumos');
+    estado.insumos.push({
+      id: id, codigo: codigo, nombre: nombre,
+      categoria: CATEGORIAS_INSUMO.indexOf(datos.categoria) >= 0 ? datos.categoria : 'Materia prima',
+      unidad: unidad, costo_cents: costo, stock: stock,
+      minimo: Math.max(0, Number(datos.minimo) || 0),
+    });
+    registrar('insumo.creado', 'insumo', id, nombre);
+    guardar(estado);
+    return exito({ id: id });
+  }
+
+  function agregarInsumoReceta(datos) {
+    const no = permiso('costos.editar');
+    if (no) return fallo(no);
+    const producto = productoDe(Number(datos.producto_id));
+    if (!producto) return fallo('Elija un producto');
+    const insumo = insumoDe(datos.insumo_id);
+    if (!insumo) return fallo('Elija un insumo');
+    const cantidad = Number(datos.cantidad);
+    if (!isFinite(cantidad) || cantidad <= 0) return fallo('La cantidad debe ser mayor que cero');
+    if (recetaDe(producto.id).some(function (r) { return r.insumo_id === insumo.id; })) {
+      return fallo('Ese insumo ya está en la receta');
+    }
+
+    estado.recetas.push({
+      id: siguienteId('recetas'), producto_id: producto.id,
+      insumo_id: insumo.id, cantidad: Math.round(cantidad * 1000) / 1000,
+    });
+    registrar('receta.agregada', 'producto', producto.id, insumo.nombre + ' × ' + cantidad);
+    guardar(estado);
+    return exito({ costo: costoReceta(producto.id) });
+  }
+
+  function quitarInsumoReceta(recetaId) {
+    const no = permiso('costos.editar');
+    if (no) return fallo(no);
+    const fila = estado.recetas.filter(function (r) { return r.id === Number(recetaId); })[0];
+    if (!fila) return fallo('Línea de receta no encontrada');
+    estado.recetas = estado.recetas.filter(function (r) { return r.id !== fila.id; });
+    registrar('receta.quitada', 'producto', fila.producto_id, 'Línea ' + fila.id);
+    guardar(estado);
+    return exito({});
+  }
+
+  /** Lleva el costo calculado por receta al costo del producto (kardex y márgenes). */
+  function aplicarCostoReceta(productoId) {
+    const no = permiso('costos.editar');
+    if (no) return fallo(no);
+    const producto = productoDe(Number(productoId));
+    if (!producto) return fallo('Producto no encontrado');
+    if (!recetaDe(producto.id).length) return fallo('El producto no tiene receta');
+    const costo = costoReceta(producto.id);
+    if (costo <= 0) return fallo('El costo calculado es cero');
+    producto.costo_cents = costo;
+    registrar('costo.aplicado', 'producto', producto.id, fmtUSD(costo));
+    guardar(estado);
+    return exito({ costo: costo });
+  }
+
+  function vistaCostos(params) {
+    const puede = !permiso('costos.editar');
+    const tab = (params && params.get('tab')) || tabCostos;
+    const r = resumenCostos();
+
+    const tabs = '<div class="barra-filtros">' +
+      [['insumos', 'Insumos'], ['recetas', 'Estructura de costos'], ['analisis', 'Análisis']].map(function (t) {
+        return '<button type="button" class="chip-filtro' + (tab === t[0] ? ' is-activo' : '') +
+          '" data-accion="costos-tab" data-tab="' + t[0] + '">' + t[1] + '</button>';
+      }).join('') + '</div>';
+
+    let cuerpo = '';
+    if (tab === 'recetas') {
+      if (!productoReceta) {
+        const conRecetas = estado.productos.filter(function (p) { return recetaDe(p.id).length; });
+        productoReceta = (conRecetas[0] || estado.productos[0] || { id: 0 }).id;
+      }
+      const producto = productoDe(productoReceta);
+      const lineas = recetaDe(productoReceta);
+      const costo = costoReceta(productoReceta);
+      const margen = producto && producto.precio_cents ? ((producto.precio_cents - costo) / producto.precio_cents) * 100 : 0;
+
+      const filas = lineas.map(function (l) {
+        const insumo = insumoDe(l.insumo_id) || { nombre: '—', unidad: '', costo_cents: 0 };
+        const subtotal = Math.round(l.cantidad * insumo.costo_cents);
+        return '<tr><td><strong>' + esc(insumo.nombre) + '</strong></td>' +
+          '<td class="tenue">' + esc(insumo.categoria || '') + '</td>' +
+          '<td class="num">' + fmtNum(l.cantidad) + ' ' + esc(insumo.unidad) + '</td>' +
+          '<td class="num tenue">' + money(insumo.costo_cents) + '</td>' +
+          '<td class="num">' + money(subtotal) + '</td>' +
+          '<td class="num">' + (puede ? '<button class="btn btn--fantasma btn--mini" type="button" data-accion="receta-quitar" data-id="' + l.id + '">Quitar</button>' : '') + '</td></tr>';
+      });
+
+      cuerpo = '<section class="tarjeta"><header class="tarjeta__cab"><div><h2>Estructura de costos</h2>' +
+        '<p>Elija un producto y cargue lo que consume por unidad.</p></div></header>' +
+        '<div class="barra-filtros"><select id="producto-receta" style="padding:8px 12px;border:1px solid var(--linea);border-radius:10px;font:inherit">' +
+          estado.productos.map(function (p) {
+            return '<option value="' + p.id + '"' + (p.id === productoReceta ? ' selected' : '') + '>' + esc(p.sku + ' · ' + p.nombre) + '</option>';
+          }).join('') + '</select></div>' +
+        tabla([{ titulo: 'Insumo' }, { titulo: 'Categoría' }, { titulo: 'Cantidad', clase: 'num' },
+          { titulo: 'Costo unitario', clase: 'num' }, { titulo: 'Subtotal', clase: 'num' }, { titulo: '' }],
+          filas, 'Sin insumos cargados para este producto') +
+        '<div class="totales"><div class="totales__fila"><span>Costo por receta</span><strong>' + money(costo) + '</strong></div>' +
+          '<div class="totales__fila"><span>Costo actual del producto</span><strong>' + money(producto ? producto.costo_cents : 0) + '</strong></div>' +
+          '<div class="totales__fila"><span>Precio de venta</span><strong>' + money(producto ? producto.precio_cents : 0) + '</strong></div>' +
+          '<div class="totales__fila totales__fila--gran"><span>Margen</span><strong>' + fmtPct(margen) + '</strong></div></div>' +
+        (puede ? '<div class="acciones-form">' +
+          '<button class="btn btn--primario" type="button" data-accion="receta-aplicar" data-id="' + productoReceta + '">Aplicar este costo al producto</button></div>' : '') +
+        '</section>' +
+        (puede ? '<section class="tarjeta"><header class="tarjeta__cab"><div><h2>Agregar insumo a la receta</h2>' +
+          '<p>La cantidad va en la unidad del insumo.</p></div></header><form data-form="receta">' +
+          '<input type="hidden" name="producto_id" value="' + productoReceta + '">' +
+          '<div class="rejilla rejilla--3">' +
+            '<label class="campo"><span>Insumo</span><select name="insumo_id" required>' +
+              estado.insumos.map(function (i) {
+                return '<option value="' + i.id + '">' + esc(i.nombre + ' · ' + fmtUSD(i.costo_cents) + '/' + i.unidad) + '</option>';
+              }).join('') + '</select></label>' +
+            '<label class="campo"><span>Cantidad por unidad</span><input name="cantidad" inputmode="decimal" required placeholder="0.05"></label>' +
+            '<div class="campo"><span>&nbsp;</span><button class="btn btn--primario" type="submit">Agregar</button></div>' +
+          '</div></form></section>' : '');
+    } else if (tab === 'analisis') {
+      const filas = r.lineas.map(function (l) {
+        return '<tr><td><strong>' + esc(l.producto.nombre) + '</strong><small class="tenue">' + esc(l.producto.sku) + '</small></td>' +
+          '<td class="num">' + money(l.costo) + '</td>' +
+          '<td class="num tenue">' + money(l.producto.costo_cents) + '</td>' +
+          '<td class="num">' + money(l.producto.precio_cents) + '</td>' +
+          '<td class="num">' + fmtPct(l.margen) + '</td>' +
+          '<td class="num tenue">' + fmtPct(l.markup) + '</td></tr>';
+      });
+      cuerpo = '<section class="tarjeta"><header class="tarjeta__cab"><div><h2>Análisis de márgenes</h2>' +
+        '<p>Solo productos con receta cargada.</p></div></header>' +
+        tabla([{ titulo: 'Producto' }, { titulo: 'Costo receta', clase: 'num' }, { titulo: 'Costo actual', clase: 'num' },
+          { titulo: 'Precio', clase: 'num' }, { titulo: 'Margen', clase: 'num' }, { titulo: 'Markup', clase: 'num' }],
+          filas, 'Cargue una receta para ver el análisis') + '</section>';
+    } else {
+      const filas = estado.insumos.map(function (i) {
+        const bajo = i.minimo > 0 && i.stock <= i.minimo;
+        return '<tr><td class="tenue">' + esc(i.codigo) + '</td>' +
+          '<td><strong>' + esc(i.nombre) + '</strong></td>' +
+          '<td class="tenue">' + esc(i.categoria) + '</td>' +
+          '<td class="num tenue">' + fmtNum(i.stock) + ' ' + esc(i.unidad) + (bajo ? ' <strong style="color:var(--rojo)">· bajo</strong>' : '') + '</td>' +
+          '<td class="num">' + money(i.costo_cents) + '</td>' +
+          '<td class="num tenue">' + money(i.stock * i.costo_cents) + '</td></tr>';
+      });
+      cuerpo = '<section class="tarjeta"><header class="tarjeta__cab"><div><h2>Insumos</h2>' +
+        '<p>' + r.insumos + ' insumos · ' + money(r.valorInventario) + ' en inventario</p></div></header>' +
+        tabla([{ titulo: 'Código' }, { titulo: 'Insumo' }, { titulo: 'Categoría' }, { titulo: 'Stock', clase: 'num' },
+          { titulo: 'Costo', clase: 'num' }, { titulo: 'Valor', clase: 'num' }], filas, 'Sin insumos') + '</section>' +
+        (puede ? '<section class="tarjeta"><header class="tarjeta__cab"><div><h2>Nuevo insumo</h2>' +
+          '<p>El costo es por unidad de medida.</p></div></header><form data-form="insumo">' +
+          '<div class="rejilla rejilla--3">' +
+            '<label class="campo"><span>Nombre</span><input name="nombre" required></label>' +
+            '<label class="campo"><span>Código</span><input name="codigo" placeholder="opcional"></label>' +
+            '<label class="campo"><span>Categoría</span><select name="categoria">' +
+              CATEGORIAS_INSUMO.map(function (c) { return '<option>' + c + '</option>'; }).join('') + '</select></label>' +
+          '</div><div class="rejilla rejilla--3">' +
+            '<label class="campo"><span>Unidad</span><select name="unidad">' +
+              UNIDADES_INSUMO.map(function (u) { return '<option>' + u + '</option>'; }).join('') + '</select></label>' +
+            '<label class="campo"><span>Costo por unidad (USD)</span><input name="costo" inputmode="decimal" required></label>' +
+            '<label class="campo"><span>Stock</span><input name="stock" type="number" min="0" value="0"></label>' +
+          '</div><div class="rejilla rejilla--3">' +
+            '<label class="campo"><span>Mínimo</span><input name="minimo" type="number" min="0" value="0"></label>' +
+          '</div><div class="acciones-form"><button class="btn btn--primario" type="submit">Agregar insumo</button></div>' +
+          '</form></section>' : '');
+    }
+
+    const contenido =
+      '<div class="rejilla rejilla--kpi">' +
+        kpi({ etiqueta: 'Insumos', icono: 'inventario', valor: '<span class="cifra-conteo">' + r.insumos + '</span>', pie: '<span class="tenue">En catálogo</span>' }) +
+        kpi({ etiqueta: 'Valor en insumos', icono: 'dinero', valor: money(r.valorInventario, true), pie: '<span class="tenue">Stock × costo</span>' }) +
+        kpi({ etiqueta: 'Productos con receta', icono: 'documento', valor: '<span class="cifra-conteo">' + r.productosConReceta + '</span>', pie: '<span class="tenue">Costeados</span>' }) +
+        kpi({ etiqueta: 'Margen promedio', icono: 'grafico', tono: 'verde', valor: fmtPct(r.promedioMargen), pie: '<span class="tenue">Con receta</span>' }) +
+      '</div>' +
+      '<section class="tarjeta"><header class="tarjeta__cab"><div><h2>Costos de producción</h2>' +
+        '<p>Insumos, estructura por producto y margen.</p></div></header>' + tabs + '</section>' +
+      cuerpo;
+
+    return layout({ titulo: 'Costos', subtitulo: 'Insumos, recetas y márgenes.', activo: 'costos', contenido: contenido });
+  }
+

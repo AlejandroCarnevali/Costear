@@ -1,0 +1,266 @@
+  // ---------------------------------------------------------- libros legales
+
+  let mesLibro = '';
+  let anioLibro = 0;
+
+  const mesLibroActual = () => mesLibro || mesDe(estado.hoy);
+  const anioLibroActual = () => anioLibro || Number(estado.hoy.slice(0, 4));
+
+  function mesVecino(clave, paso) {
+    const partes = String(clave).split('-').map(Number);
+    const fecha = new Date(Date.UTC(partes[0], partes[1] - 1 + paso, 1));
+    return fecha.toISOString().slice(0, 7);
+  }
+
+  /** Libro de ventas (IVA): una línea por factura del mes, sin aperturas ni anuladas. */
+  function libroVentas(clave) {
+    const filas = [];
+    estado.facturas
+      .filter(function (f) { return f.estado !== 'anulada' && !f.apertura && mesDe(f.emision) === clave; })
+      .slice()
+      .sort(function (a, b) { return a.emision < b.emision ? -1 : 1; })
+      .forEach(function (f, i) {
+        const cli = clienteDe(f.cliente_id) || {};
+        let exentas = 0;
+        estado.factura_items.filter(function (it) { return it.factura_id === f.id; }).forEach(function (it) {
+          const p = productoDe(it.producto_id) || {};
+          if (p.exento) exentas += it.precio_cents * it.cantidad;
+        });
+        const base = baseDe(f);
+        filas.push({
+          operacion: i + 1, fecha: f.emision, rif: cli.rif || '', nombre: cli.nombre || '',
+          numero: f.numero, control: f.control || f.numero,
+          total: f.total_cents, exentas: exentas, base: base - exentas,
+          alicuota: f.iva_pct || empresa().iva_pct, iva: f.iva_cents || 0,
+          tipo: 'Venta interna',
+        });
+      });
+
+    return {
+      filas: filas,
+      total: filas.reduce(function (s, r) { return s + r.total; }, 0),
+      base: filas.reduce(function (s, r) { return s + r.base; }, 0),
+      iva: filas.reduce(function (s, r) { return s + r.iva; }, 0),
+      exentas: filas.reduce(function (s, r) { return s + r.exentas; }, 0),
+    };
+  }
+
+  /** Libro de compras (IVA): una línea por orden recibida en el mes. */
+  function libroCompras(clave) {
+    const filas = [];
+    estado.compras
+      .filter(function (c) { return c.estado === 'recibida' && mesDe(c.fecha) === clave; })
+      .slice()
+      .sort(function (a, b) { return a.fecha < b.fecha ? -1 : 1; })
+      .forEach(function (c, i) {
+        const prov = proveedorDe(c.proveedor_id) || {};
+        filas.push({
+          operacion: i + 1, fecha: c.fecha, rif: prov.rif || '', nombre: prov.nombre || '',
+          numero: c.numero, control: c.control || c.numero,
+          total: c.total_cents, sin_derecho: 0, base: c.base_cents,
+          alicuota: c.iva_pct || empresa().iva_pct, iva: c.iva_cents || 0, retencion: '',
+        });
+      });
+
+    return {
+      filas: filas,
+      total: filas.reduce(function (s, r) { return s + r.total; }, 0),
+      base: filas.reduce(function (s, r) { return s + r.base; }, 0),
+      iva: filas.reduce(function (s, r) { return s + r.iva; }, 0),
+    };
+  }
+
+  /** Libro de inventario (ISLR): existencia inicial, compras, ventas y final por artículo. */
+  function libroInventario(anio) {
+    const desde = anio + '-01-01';
+    const hasta = anio + '-12-31';
+    const compradas = new Map();
+    const vendidas = new Map();
+
+    estado.compras
+      .filter(function (c) { return c.estado === 'recibida' && c.fecha >= desde && c.fecha <= hasta; })
+      .forEach(function (c) {
+        estado.compra_items.filter(function (i) { return i.compra_id === c.id; }).forEach(function (i) {
+          compradas.set(i.producto_id, (compradas.get(i.producto_id) || 0) + i.cantidad);
+        });
+      });
+
+    estado.facturas
+      .filter(function (f) { return !f.apertura && f.estado !== 'anulada' && f.emision >= desde && f.emision <= hasta; })
+      .forEach(function (f) {
+        estado.factura_items.filter(function (i) { return i.factura_id === f.id; }).forEach(function (i) {
+          vendidas.set(i.producto_id, (vendidas.get(i.producto_id) || 0) + i.cantidad);
+        });
+      });
+
+    const filas = estado.productos.map(function (p) {
+      const compra = compradas.get(p.id) || 0;
+      const venta = vendidas.get(p.id) || 0;
+      const final = stockDe(p.id);
+      const inicial = final - compra + venta;
+      const costo = p.costo_cents || 0;
+      return {
+        sku: p.sku, nombre: p.nombre, unidad: p.unidad || 'Unidad',
+        inicial: inicial, compras: compra, ventas: venta, final: final,
+        costo: costo, valor_inicial: inicial * costo, valor_final: final * costo,
+      };
+    });
+
+    return {
+      filas: filas,
+      valor_inicial: filas.reduce(function (s, f) { return s + f.valor_inicial; }, 0),
+      valor_final: filas.reduce(function (s, f) { return s + f.valor_final; }, 0),
+      unidades: filas.reduce(function (s, f) { return s + f.final; }, 0),
+    };
+  }
+
+  function docDeLibroVentas() {
+    const clave = mesLibroActual();
+    const r = libroVentas(clave);
+    return {
+      nombre: 'libro-ventas-' + clave,
+      titulo: 'Libro de ventas · ' + fmtMes(clave),
+      subtitulo: empresa().nombre + ' · RIF ' + empresa().rif + ' · IVA ' + empresa().iva_pct + '%',
+      columnas: ['N° op.', 'Fecha', 'RIF', 'Cliente', 'Factura', 'Control',
+        'Total con IVA', 'Ventas exentas', 'Base imponible', 'Alícuota', 'IVA', 'Tipo'],
+      numericas: [0, 6, 7, 8, 9, 10],
+      filas: r.filas.map(function (f) {
+        return [f.operacion, fmtFecha(f.fecha), f.rif, f.nombre, f.numero, f.control,
+          dec(f.total), dec(f.exentas), dec(f.base), f.alicuota, dec(f.iva), f.tipo];
+      }),
+      totales: [['', '', '', 'Totales', '', '', dec(r.total), dec(r.exentas), dec(r.base), '', dec(r.iva), '']],
+    };
+  }
+
+  function docDeLibroCompras() {
+    const clave = mesLibroActual();
+    const r = libroCompras(clave);
+    return {
+      nombre: 'libro-compras-' + clave,
+      titulo: 'Libro de compras · ' + fmtMes(clave),
+      subtitulo: empresa().nombre + ' · RIF ' + empresa().rif + ' · IVA ' + empresa().iva_pct + '%',
+      columnas: ['N° op.', 'Fecha', 'RIF', 'Proveedor', 'Factura', 'Control', 'Total con IVA',
+        'Sin derecho a crédito', 'Base imponible', 'Alícuota', 'IVA', 'Retención'],
+      numericas: [0, 6, 7, 8, 9, 10],
+      filas: r.filas.map(function (f) {
+        return [f.operacion, fmtFecha(f.fecha), f.rif, f.nombre, f.numero, f.control,
+          dec(f.total), dec(f.sin_derecho), dec(f.base), f.alicuota, dec(f.iva), f.retencion];
+      }),
+      totales: [['', '', '', 'Totales', '', '', dec(r.total), 0, dec(r.base), '', dec(r.iva), '']],
+    };
+  }
+
+  function docDeLibroInventario() {
+    const anio = anioLibroActual();
+    const r = libroInventario(anio);
+    return {
+      nombre: 'libro-inventario-' + anio,
+      titulo: 'Libro de inventario · ' + anio,
+      subtitulo: empresa().nombre + ' · valuación a costo promedio ponderado (ISLR)',
+      columnas: ['SKU', 'Descripción', 'Unidad', 'Exist. inicial', 'Compras', 'Ventas',
+        'Exist. final', 'Costo unitario', 'Valor inicial', 'Valor final'],
+      numericas: [3, 4, 5, 6, 7, 8, 9],
+      filas: r.filas.map(function (f) {
+        return [f.sku, f.nombre, f.unidad, f.inicial, f.compras, f.ventas, f.final,
+          dec(f.costo), dec(f.valor_inicial), dec(f.valor_final)];
+      }),
+      totales: [['', 'Totales', '', '', '', '', r.unidades, '', dec(r.valor_inicial), dec(r.valor_final)]],
+    };
+  }
+
+  function vistaLibro(tipo) {
+    const esVentas = tipo === 'ventas';
+    const esCompras = tipo === 'compras';
+    const clave = mesLibroActual();
+    const anio = anioLibroActual();
+    const r = esVentas ? libroVentas(clave) : (esCompras ? libroCompras(clave) : libroInventario(anio));
+    const titulo = esVentas ? 'Libro de ventas' : (esCompras ? 'Libro de compras' : 'Libro de inventario');
+    const prefijo = esVentas ? 'lv' : (esCompras ? 'lc' : 'li');
+
+    const periodo = esVentas || esCompras
+      ? '<div class="barra-filtros" style="justify-content:space-between">' +
+        '<a class="btn btn--fantasma btn--sm" href="#/libro-' + (esVentas ? 'ventas' : 'compras') + '?mes=' + mesVecino(clave, -1) + '">← ' + esc(fmtMes(mesVecino(clave, -1))) + '</a>' +
+        '<strong>' + esc(fmtMes(clave)) + '</strong>' +
+        '<a class="btn btn--fantasma btn--sm" href="#/libro-' + (esVentas ? 'ventas' : 'compras') + '?mes=' + mesVecino(clave, 1) + '">' + esc(fmtMes(mesVecino(clave, 1))) + ' →</a>' +
+        '</div>'
+      : '<div class="barra-filtros" style="justify-content:space-between">' +
+        '<a class="btn btn--fantasma btn--sm" href="#/libro-inventario?anio=' + (anio - 1) + '">← ' + (anio - 1) + '</a>' +
+        '<strong>Ejercicio ' + anio + '</strong>' +
+        '<a class="btn btn--fantasma btn--sm" href="#/libro-inventario?anio=' + (anio + 1) + '">' + (anio + 1) + ' →</a>' +
+        '</div>';
+
+    const kpis = esVentas
+      ? kpi({ etiqueta: 'Total con IVA', icono: 'dinero', valor: money(r.total, true), pie: '<span class="tenue">' + r.filas.length + ' operaciones</span>' }) +
+        kpi({ etiqueta: 'Base imponible', icono: 'documento', valor: money(r.base, true), pie: '<span class="tenue">Sin exentas</span>' }) +
+        kpi({ etiqueta: 'IVA', icono: 'grafico', tono: 'ambar', valor: money(r.iva, true), pie: '<span class="tenue">Débito fiscal</span>' }) +
+        kpi({ etiqueta: 'Exentas', icono: 'etiqueta', tono: 'verde', valor: money(r.exentas, true), pie: '<span class="tenue">Canasta básica</span>' })
+      : esCompras
+        ? kpi({ etiqueta: 'Total con IVA', icono: 'dinero', valor: money(r.total, true), pie: '<span class="tenue">' + r.filas.length + ' operaciones</span>' }) +
+          kpi({ etiqueta: 'Base imponible', icono: 'documento', valor: money(r.base, true), pie: '<span class="tenue">Compras del mes</span>' }) +
+          kpi({ etiqueta: 'IVA', icono: 'grafico', tono: 'ambar', valor: money(r.iva, true), pie: '<span class="tenue">Crédito fiscal</span>' }) +
+          kpi({ etiqueta: 'Neto a pagar', icono: 'alerta', tono: 'verde',
+            valor: money(Math.max(0, libroVentas(clave).iva - r.iva), true), pie: '<span class="tenue">Débito − crédito</span>' })
+        : kpi({ etiqueta: 'Valor final', icono: 'inventario', valor: money(r.valor_final, true), pie: '<span class="tenue">' + r.filas.length + ' artículos</span>' }) +
+          kpi({ etiqueta: 'Valor inicial', icono: 'documento', valor: money(r.valor_inicial, true), pie: '<span class="tenue">Al 01/01</span>' }) +
+          kpi({ etiqueta: 'Unidades', icono: 'caja', valor: '<span class="cifra-conteo">' + r.unidades + '</span>', pie: '<span class="tenue">Existencia final</span>' }) +
+          kpi({ etiqueta: 'Método', icono: 'etiqueta', tono: 'verde', valor: '<span style="font-size:15px">Promedio</span>', pie: '<span class="tenue">Ponderado</span>' });
+
+    const columnas = esVentas
+      ? [{ titulo: 'N°' }, { titulo: 'Fecha' }, { titulo: 'RIF' }, { titulo: 'Cliente' }, { titulo: 'Factura' },
+        { titulo: 'Total', clase: 'num' }, { titulo: 'Exentas', clase: 'num' }, { titulo: 'Base', clase: 'num' },
+        { titulo: 'IVA', clase: 'num' }]
+      : esCompras
+        ? [{ titulo: 'N°' }, { titulo: 'Fecha' }, { titulo: 'RIF' }, { titulo: 'Proveedor' }, { titulo: 'Orden' },
+          { titulo: 'Total', clase: 'num' }, { titulo: 'Base', clase: 'num' }, { titulo: 'IVA', clase: 'num' },
+          { titulo: 'Retención' }]
+        : [{ titulo: 'SKU' }, { titulo: 'Descripción' }, { titulo: 'Unidad' }, { titulo: 'Inicial', clase: 'num' },
+          { titulo: 'Compras', clase: 'num' }, { titulo: 'Ventas', clase: 'num' }, { titulo: 'Final', clase: 'num' },
+          { titulo: 'Costo', clase: 'num' }, { titulo: 'Valor final', clase: 'num' }];
+
+    const filas = esVentas
+      ? r.filas.map(function (f) {
+        return '<tr><td>' + f.operacion + '</td><td class="tenue">' + fmtFecha(f.fecha) + '</td>' +
+          '<td class="tenue">' + esc(f.rif) + '</td><td>' + esc(f.nombre) + '</td>' +
+          '<td class="tenue">' + esc(f.numero) + '</td>' +
+          '<td class="num">' + money(f.total) + '</td><td class="num tenue">' + money(f.exentas) + '</td>' +
+          '<td class="num">' + money(f.base) + '</td><td class="num">' + money(f.iva) + '</td></tr>';
+      })
+      : esCompras
+        ? r.filas.map(function (f) {
+          return '<tr><td>' + f.operacion + '</td><td class="tenue">' + fmtFecha(f.fecha) + '</td>' +
+            '<td class="tenue">' + esc(f.rif) + '</td><td>' + esc(f.nombre) + '</td>' +
+            '<td class="tenue">' + esc(f.numero) + '</td>' +
+            '<td class="num">' + money(f.total) + '</td><td class="num">' + money(f.base) + '</td>' +
+            '<td class="num">' + money(f.iva) + '</td><td class="tenue">—</td></tr>';
+        })
+        : r.filas.map(function (f) {
+          return '<tr><td class="tenue">' + esc(f.sku) + '</td><td>' + esc(f.nombre) + '</td>' +
+            '<td class="tenue">' + esc(f.unidad) + '</td><td class="num">' + fmtNum(f.inicial) + '</td>' +
+            '<td class="num">' + fmtNum(f.compras) + '</td><td class="num">' + fmtNum(f.ventas) + '</td>' +
+            '<td class="num"><strong>' + fmtNum(f.final) + '</strong></td>' +
+            '<td class="num tenue">' + money(f.costo) + '</td>' +
+            '<td class="num">' + money(f.valor_final) + '</td></tr>';
+        });
+
+    const contenido =
+      '<section class="tarjeta"><header class="tarjeta__cab"><div><h2>' + esc(titulo) + '</h2>' +
+        '<p>' + (esVentas ? 'Formato de la Ley de IVA: una línea por operación.'
+          : esCompras ? 'Formato de la Ley de IVA: compras con y sin derecho a crédito fiscal.'
+            : 'Formato de la Ley de ISLR: existencia inicial, compras, ventas y final.') + '</p></div>' +
+        '<div class="tarjeta__extra">' +
+          '<button class="btn btn--fantasma btn--sm" data-accion="exp-' + prefijo + '-xlsx">Excel</button>' +
+          '<button class="btn btn--fantasma btn--sm" data-accion="exp-' + prefijo + '-pdf">PDF</button>' +
+        '</div></header>' + periodo +
+        '<div class="rejilla rejilla--4">' + kpis + '</div></section>' +
+      '<section class="tarjeta"><header class="tarjeta__cab"><div><h2>Detalle</h2>' +
+        '<p>' + r.filas.length + ' líneas.</p></div></header>' +
+        tabla(columnas, filas, 'Sin operaciones en el período') + '</section>';
+
+    return layout({
+      titulo: titulo,
+      subtitulo: esVentas || esCompras ? fmtMes(clave) : 'Ejercicio ' + anio,
+      activo: esVentas ? 'libro-ventas' : (esCompras ? 'libro-compras' : 'libro-inventario'),
+      contenido: contenido,
+    });
+  }
+

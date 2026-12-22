@@ -1,0 +1,326 @@
+  // ---------------------------------------------------------- flota y transporte
+
+  const ESTADOS_VEHICULO = [['activo', 'Activo'], ['mantenimiento', 'En mantenimiento'], ['inactivo', 'Inactivo']];
+  const ESTADOS_FLETE = [['programado', 'Programado'], ['en_ruta', 'En ruta'], ['entregado', 'Entregado'], ['cancelado', 'Cancelado']];
+  const TIPOS_MANTENIMIENTO = [['preventivo', 'Preventivo'], ['correctivo', 'Correctivo']];
+
+  let tabFlota = 'vehiculos';
+
+  function vehiculoDe(id) {
+    return estado.vehiculos.filter(function (v) { return v.id === Number(id); })[0] || null;
+  }
+
+  function mantenimientosDe(id) {
+    return estado.mantenimientos
+      .filter(function (m) { return m.vehiculo_id === Number(id); })
+      .sort(function (a, b) { return a.fecha < b.fecha ? 1 : -1; });
+  }
+
+  function ultimoMantenimiento(id) {
+    return mantenimientosDe(id)[0] || null;
+  }
+
+  function fleteDe(id) {
+    return estado.fletes.filter(function (f) { return f.id === Number(id); })[0] || null;
+  }
+
+  function resumenFlota() {
+    const clave = mesDe(estado.hoy);
+    const activos = estado.vehiculos.filter(function (v) { return v.estado === 'activo'; });
+    const fletesMes = estado.fletes.filter(function (f) { return mesDe(f.fecha) === clave && f.estado !== 'cancelado'; });
+    const costoMes = estado.mantenimientos
+      .filter(function (m) { return mesDe(m.fecha) === clave; })
+      .reduce(function (s, m) { return s + m.costo_cents; }, 0);
+    return {
+      vehiculos: estado.vehiculos.length,
+      activos: activos.length,
+      enMantenimiento: estado.vehiculos.filter(function (v) { return v.estado === 'mantenimiento'; }).length,
+      fletesMes: fletesMes.length,
+      ingresosMes: fletesMes.reduce(function (s, f) { return s + f.monto_cents; }, 0),
+      costoFletesMes: fletesMes.reduce(function (s, f) { return s + f.costo_cents; }, 0),
+      costoMantenimientoMes: costoMes,
+      pendientes: estado.fletes.filter(function (f) { return f.estado === 'programado' || f.estado === 'en_ruta'; }).length,
+    };
+  }
+
+  function alertasMantenimiento() {
+    return estado.vehiculos.filter(function (v) {
+      if (v.estado === 'inactivo') return false;
+      const ultimo = ultimoMantenimiento(v.id);
+      if (!ultimo) return true;
+      if (ultimo.proximo_km && Number(v.odometro) >= Number(ultimo.proximo_km)) return true;
+      if (ultimo.proxima_fecha && ultimo.proxima_fecha <= estado.hoy) return true;
+      return false;
+    });
+  }
+
+  function crearVehiculo(datos) {
+    const no = permiso('flota.gestionar');
+    if (no) return fallo(no);
+    const placa = String(datos.placa || '').trim().toUpperCase();
+    if (!placa) return fallo('La placa es obligatoria');
+    if (estado.vehiculos.some(function (v) { return v.placa === placa; })) return fallo('Esa placa ya existe');
+    const odometro = Math.max(0, Math.round(Number(datos.odometro) || 0));
+    const capacidad = Math.max(0, Math.round(Number(datos.capacidad_kg) || 0));
+
+    const id = siguienteId('vehiculos');
+    estado.vehiculos.push({
+      id: id, placa: placa, marca: String(datos.marca || '').trim(), modelo: String(datos.modelo || '').trim(),
+      anio: Math.max(1950, Math.round(Number(datos.anio) || new Date().getFullYear())),
+      tipo: String(datos.tipo || 'Camión').trim(), capacidad_kg: capacidad, odometro: odometro,
+      chofer: String(datos.chofer || '').trim(), estado: 'activo', notas: '',
+    });
+    registrar('vehiculo.creado', 'vehiculo', id, placa);
+    guardar(estado);
+    return exito({ id: id });
+  }
+
+  function cambiarEstadoVehiculo(id, nuevo) {
+    const no = permiso('flota.gestionar');
+    if (no) return fallo(no);
+    const v = vehiculoDe(id);
+    if (!v) return fallo('Vehículo no encontrado');
+    if (!ESTADOS_VEHICULO.some(function (e) { return e[0] === nuevo; })) return fallo('Estado inválido');
+    if (nuevo === 'activo' && estado.fletes.some(function (f) {
+      return f.vehiculo_id === v.id && f.estado === 'en_ruta';
+    })) return fallo('Tiene un flete en ruta');
+
+    v.estado = nuevo;
+    registrar('vehiculo.estado', 'vehiculo', v.id, nuevo);
+    guardar(estado);
+    return exito({ estado: nuevo });
+  }
+
+  function crearFlete(datos) {
+    const no = permiso('flota');
+    if (no) return fallo(no);
+    const vehiculo = vehiculoDe(datos.vehiculo_id);
+    if (!vehiculo) return fallo('Elija un vehículo');
+    if (vehiculo.estado !== 'activo') return fallo('El vehículo no está disponible');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(datos.fecha || ''))) return fallo('Indique la fecha');
+    const cliente = clienteDe(Number(datos.cliente_id));
+    if (!cliente) return fallo('Elija un cliente');
+    const monto = Math.max(0, Math.round(Number(datos.monto || 0) * 100));
+    if (monto <= 0) return fallo('El monto del flete debe ser mayor que cero');
+    const costo = Math.max(0, Math.round(Number(datos.costo || 0) * 100));
+    const origen = String(datos.origen || '').trim() || 'Mérida';
+    const destino = String(datos.destino || '').trim();
+    if (!destino) return fallo('Indique el destino');
+
+    const id = siguienteId('fletes');
+    estado.fletes.push({
+      id: id, numero: 'FL-' + String(id).padStart(4, '0'), fecha: datos.fecha,
+      cliente_id: cliente.id, vehiculo_id: vehiculo.id, chofer: vehiculo.chofer,
+      origen: origen, destino: destino, monto_cents: monto, costo_cents: costo,
+      estado: 'programado', notas: String(datos.notas || '').slice(0, 200),
+    });
+    registrar('flete.creado', 'flete', id, cliente.nombre + ' → ' + destino);
+    guardar(estado);
+    return exito({ id: id });
+  }
+
+  function cambiarEstadoFlete(id, nuevo) {
+    const no = permiso('flota');
+    if (no) return fallo(no);
+    const f = fleteDe(id);
+    if (!f) return fallo('Flete no encontrado');
+    if (!ESTADOS_FLETE.some(function (e) { return e[0] === nuevo; })) return fallo('Estado inválido');
+    if (f.estado === 'entregado' && nuevo !== 'entregado') return fallo('Un flete entregado no se reabre');
+    if (nuevo === 'en_ruta') {
+      const v = vehiculoDe(f.vehiculo_id);
+      if (!v || v.estado !== 'activo') return fallo('El vehículo no está disponible');
+    }
+    f.estado = nuevo;
+    registrar('flete.estado', 'flete', f.id, nuevo);
+    guardar(estado);
+    return exito({ estado: nuevo });
+  }
+
+  function crearMantenimiento(datos) {
+    const no = permiso('flota.gestionar');
+    if (no) return fallo(no);
+    const v = vehiculoDe(datos.vehiculo_id);
+    if (!v) return fallo('Elija un vehículo');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(datos.fecha || ''))) return fallo('Indique la fecha');
+    const descripcion = String(datos.descripcion || '').trim();
+    if (!descripcion) return fallo('Describa el trabajo');
+    const costo = Math.max(0, Math.round(Number(datos.costo || 0) * 100));
+    const odometro = Math.max(0, Math.round(Number(datos.odometro) || v.odometro));
+    if (odometro < v.odometro) return fallo('El odómetro no puede ser menor al actual');
+
+    const id = siguienteId('mantenimientos');
+    estado.mantenimientos.push({
+      id: id, vehiculo_id: v.id, fecha: datos.fecha,
+      tipo: datos.tipo === 'correctivo' ? 'correctivo' : 'preventivo',
+      descripcion: descripcion.slice(0, 200), costo_cents: costo, odometro: odometro,
+      proximo_km: Math.max(0, Math.round(Number(datos.proximo_km) || 0)),
+      proxima_fecha: /^\d{4}-\d{2}-\d{2}$/.test(String(datos.proxima_fecha || '')) ? datos.proxima_fecha : '',
+      estado: 'cerrado',
+    });
+    v.odometro = Math.max(v.odometro, odometro);
+    if (datos.a_taller === '1') v.estado = 'mantenimiento';
+    registrar('mantenimiento.creado', 'mantenimiento', id, v.placa + ': ' + descripcion);
+    guardar(estado);
+    return exito({ id: id });
+  }
+
+  function vistaFlota(params) {
+    const gestor = !permiso('flota.gestionar');
+    const puedeFlete = !permiso('flota');
+    const r = resumenFlota();
+    const alertas = alertasMantenimiento();
+    const tab = (params && params.get('tab')) || tabFlota;
+
+    const tabs = '<div class="barra-filtros">' +
+      [['vehiculos', 'Vehículos'], ['fletes', 'Fletes'], ['mantenimiento', 'Mantenimiento']].map(function (t) {
+        return '<button type="button" class="chip-filtro' + (tab === t[0] ? ' is-activo' : '') +
+          '" data-accion="flota-tab" data-tab="' + t[0] + '">' + t[1] + '</button>';
+      }).join('') + '</div>';
+
+    let cuerpo = '';
+    if (tab === 'fletes') {
+      const filas = estado.fletes.slice().sort(function (a, b) { return a.fecha < b.fecha ? 1 : -1; })
+        .map(function (f) {
+          const v = vehiculoDe(f.vehiculo_id);
+          const cli = clienteDe(f.cliente_id);
+          const acciones = f.estado === 'entregado' || f.estado === 'cancelado' ? ''
+            : (puedeFlete ? '<button class="btn btn--fantasma btn--mini" type="button" data-accion="flete-estado" data-id="' + f.id + '" data-estado="' +
+              (f.estado === 'programado' ? 'en_ruta' : 'entregado') + '">' +
+              (f.estado === 'programado' ? 'Iniciar' : 'Entregar') + '</button>' : '');
+          return '<tr><td><strong>' + esc(f.numero) + '</strong><small class="tenue">' + esc(f.origen) + ' → ' + esc(f.destino) + '</small></td>' +
+            '<td class="tenue">' + fmtFecha(f.fecha) + '</td>' +
+            '<td>' + esc(cli ? cli.nombre : '—') + '</td>' +
+            '<td class="tenue">' + esc(v ? v.placa : '—') + '</td>' +
+            '<td class="num">' + money(f.monto_cents) + '</td>' +
+            '<td class="num tenue">' + money(f.costo_cents) + '</td>' +
+            '<td>' + badge(f.estado === 'entregado' ? 'verde' : f.estado === 'cancelado' ? 'rojo' : f.estado === 'en_ruta' ? 'ambar' : 'por_verificar',
+              (ESTADOS_FLETE.filter(function (e) { return e[0] === f.estado; })[0] || ['', '—'])[1]) + '</td>' +
+            '<td class="num">' + acciones + '</td></tr>';
+        });
+
+      cuerpo = '<section class="tarjeta"><header class="tarjeta__cab"><div><h2>Fletes</h2>' +
+        '<p>' + r.fletesMes + ' en el mes · ' + money(r.ingresosMes) + ' facturado</p></div></header>' +
+        tabla([{ titulo: 'Flete' }, { titulo: 'Fecha' }, { titulo: 'Cliente' }, { titulo: 'Vehículo' },
+          { titulo: 'Monto', clase: 'num' }, { titulo: 'Costo', clase: 'num' }, { titulo: 'Estado' }, { titulo: '' }],
+          filas, 'Sin fletes registrados') + '</section>' +
+        (puedeFlete ? '<section class="tarjeta"><header class="tarjeta__cab"><div><h2>Nuevo flete</h2>' +
+          '<p>Solo vehículos activos.</p></div></header><form data-form="flete">' +
+          '<div class="rejilla rejilla--3">' +
+            '<label class="campo"><span>Cliente</span><select name="cliente_id" required>' +
+              estado.clientes.map(function (c) { return '<option value="' + c.id + '">' + esc(c.nombre) + '</option>'; }).join('') +
+            '</select></label>' +
+            '<label class="campo"><span>Vehículo</span><select name="vehiculo_id" required>' +
+              estado.vehiculos.filter(function (v) { return v.estado === 'activo'; }).map(function (v) {
+                return '<option value="' + v.id + '">' + esc(v.placa + ' · ' + v.marca + ' ' + v.modelo) + '</option>';
+              }).join('') + '</select></label>' +
+            '<label class="campo"><span>Fecha</span><input type="date" name="fecha" required value="' + estado.hoy + '"></label>' +
+          '</div><div class="rejilla rejilla--3">' +
+            '<label class="campo"><span>Origen</span><input name="origen" value="Mérida"></label>' +
+            '<label class="campo"><span>Destino</span><input name="destino" required></label>' +
+            '<label class="campo"><span>Monto (USD)</span><input name="monto" inputmode="decimal" required></label>' +
+          '</div><div class="rejilla rejilla--3">' +
+            '<label class="campo"><span>Costo (combustible, peajes)</span><input name="costo" inputmode="decimal" value="0"></label>' +
+            '<label class="campo"><span>Notas</span><input name="notas"></label>' +
+          '</div><div class="acciones-form"><button class="btn btn--primario" type="submit">Programar flete</button></div>' +
+          '</form></section>' : '');
+    } else if (tab === 'mantenimiento') {
+      const filas = estado.mantenimientos.slice().sort(function (a, b) { return a.fecha < b.fecha ? 1 : -1; })
+        .map(function (m) {
+          const v = vehiculoDe(m.vehiculo_id);
+          return '<tr><td class="tenue">' + fmtFecha(m.fecha) + '</td>' +
+            '<td><strong>' + esc(v ? v.placa : '—') + '</strong><small class="tenue">' + esc(v ? v.marca + ' ' + v.modelo : '') + '</small></td>' +
+            '<td>' + badge(m.tipo === 'correctivo' ? 'ambar' : 'por_verificar', m.tipo === 'correctivo' ? 'Correctivo' : 'Preventivo') + '</td>' +
+            '<td>' + esc(m.descripcion) + '</td>' +
+            '<td class="num tenue">' + fmtNum(m.odometro) + ' km</td>' +
+            '<td class="num">' + money(m.costo_cents) + '</td>' +
+            '<td class="tenue">' + (m.proximo_km ? fmtNum(m.proximo_km) + ' km' : '—') +
+              (m.proxima_fecha ? ' · ' + fmtFecha(m.proxima_fecha) : '') + '</td></tr>';
+        });
+
+      cuerpo = '<section class="tarjeta"><header class="tarjeta__cab"><div><h2>Mantenimiento</h2>' +
+        '<p>' + money(r.costoMantenimientoMes) + ' en el mes' + (alertas.length ? ' · ' + alertas.length + ' vehículo(s) por servicio' : '') + '</p></div></header>' +
+        tabla([{ titulo: 'Fecha' }, { titulo: 'Vehículo' }, { titulo: 'Tipo' }, { titulo: 'Trabajo' },
+          { titulo: 'Odómetro', clase: 'num' }, { titulo: 'Costo', clase: 'num' }, { titulo: 'Próximo' }],
+          filas, 'Sin mantenimientos registrados') + '</section>' +
+        (gestor ? '<section class="tarjeta"><header class="tarjeta__cab"><div><h2>Registrar mantenimiento</h2>' +
+          '<p>Actualiza el odómetro del vehículo.</p></div></header><form data-form="mantenimiento">' +
+          '<div class="rejilla rejilla--3">' +
+            '<label class="campo"><span>Vehículo</span><select name="vehiculo_id" required>' +
+              estado.vehiculos.map(function (v) { return '<option value="' + v.id + '">' + esc(v.placa + ' · ' + v.marca) + '</option>'; }).join('') +
+            '</select></label>' +
+            '<label class="campo"><span>Fecha</span><input type="date" name="fecha" required value="' + estado.hoy + '"></label>' +
+            '<label class="campo"><span>Tipo</span><select name="tipo">' +
+              TIPOS_MANTENIMIENTO.map(function (t) { return '<option value="' + t[0] + '">' + t[1] + '</option>'; }).join('') +
+            '</select></label>' +
+          '</div><div class="rejilla rejilla--3">' +
+            '<label class="campo"><span>Trabajo realizado</span><input name="descripcion" required></label>' +
+            '<label class="campo"><span>Costo (USD)</span><input name="costo" inputmode="decimal" value="0"></label>' +
+            '<label class="campo"><span>Odómetro</span><input name="odometro" type="number" min="0"></label>' +
+          '</div><div class="rejilla rejilla--3">' +
+            '<label class="campo"><span>Próximo servicio (km)</span><input name="proximo_km" type="number" min="0"></label>' +
+            '<label class="campo"><span>Próximo servicio (fecha)</span><input type="date" name="proxima_fecha"></label>' +
+            '<label class="campo campo--check"><span>Dejar en taller</span><input type="checkbox" name="a_taller" value="1"></label>' +
+          '</div><div class="acciones-form"><button class="btn btn--primario" type="submit">Guardar mantenimiento</button></div>' +
+          '</form></section>' : '');
+    } else {
+      const filas = estado.vehiculos.map(function (v) {
+        const ultimo = ultimoMantenimiento(v.id);
+        const necesita = alertas.indexOf(v) >= 0;
+        const acciones = gestor
+          ? '<button class="btn btn--fantasma btn--mini" type="button" data-accion="vehiculo-estado" data-id="' + v.id + '" data-estado="' +
+            (v.estado === 'activo' ? 'mantenimiento' : 'activo') + '">' +
+            (v.estado === 'activo' ? 'A taller' : 'Activar') + '</button>'
+          : '';
+        return '<tr><td><strong>' + esc(v.placa) + '</strong><small class="tenue">' + esc(v.marca + ' ' + v.modelo + ' ' + v.anio) + '</small></td>' +
+          '<td class="tenue">' + esc(v.tipo) + '</td>' +
+          '<td class="num tenue">' + fmtNum(v.capacidad_kg) + ' kg</td>' +
+          '<td class="num">' + fmtNum(v.odometro) + ' km</td>' +
+          '<td class="tenue">' + esc(v.chofer || '—') + '</td>' +
+          '<td>' + badge(v.estado === 'activo' ? 'verde' : v.estado === 'mantenimiento' ? 'ambar' : 'rojo',
+            (ESTADOS_VEHICULO.filter(function (e) { return e[0] === v.estado; })[0] || ['', '—'])[1]) + '</td>' +
+          '<td class="tenue">' + (ultimo ? (ultimo.proximo_km ? fmtNum(ultimo.proximo_km) + ' km' : fmtFecha(ultimo.proxima_fecha)) : '—') +
+            (necesita ? ' <strong style="color:var(--rojo)">· servicio</strong>' : '') + '</td>' +
+          '<td class="num">' + acciones + '</td></tr>';
+      });
+
+      cuerpo = '<section class="tarjeta"><header class="tarjeta__cab"><div><h2>Vehículos</h2>' +
+        '<p>' + r.activos + ' activos de ' + r.vehiculos + ' · ' + r.enMantenimiento + ' en taller</p></div></header>' +
+        tabla([{ titulo: 'Placa' }, { titulo: 'Tipo' }, { titulo: 'Capacidad', clase: 'num' },
+          { titulo: 'Odómetro', clase: 'num' }, { titulo: 'Chofer' }, { titulo: 'Estado' },
+          { titulo: 'Próximo servicio' }, { titulo: '' }], filas, 'Sin vehículos') + '</section>' +
+        (gestor ? '<section class="tarjeta"><header class="tarjeta__cab"><div><h2>Nuevo vehículo</h2>' +
+          '<p>La placa no se puede repetir.</p></div></header><form data-form="vehiculo">' +
+          '<div class="rejilla rejilla--3">' +
+            '<label class="campo"><span>Placa</span><input name="placa" required placeholder="AB123CD"></label>' +
+            '<label class="campo"><span>Marca</span><input name="marca"></label>' +
+            '<label class="campo"><span>Modelo</span><input name="modelo"></label>' +
+          '</div><div class="rejilla rejilla--3">' +
+            '<label class="campo"><span>Año</span><input name="anio" type="number" min="1950" max="2100"></label>' +
+            '<label class="campo"><span>Tipo</span><input name="tipo" value="Camión"></label>' +
+            '<label class="campo"><span>Capacidad (kg)</span><input name="capacidad_kg" type="number" min="0" value="1000"></label>' +
+          '</div><div class="rejilla rejilla--3">' +
+            '<label class="campo"><span>Odómetro (km)</span><input name="odometro" type="number" min="0" value="0"></label>' +
+            '<label class="campo"><span>Chofer</span><input name="chofer"></label>' +
+          '</div><div class="acciones-form"><button class="btn btn--primario" type="submit">Agregar vehículo</button></div>' +
+          '</form></section>' : '');
+    }
+
+    const contenido =
+      '<div class="rejilla rejilla--kpi">' +
+        kpi({ etiqueta: 'Flota activa', icono: 'equipo', valor: '<span class="cifra-conteo">' + r.activos + '</span>',
+          pie: '<span class="tenue">' + r.vehiculos + ' en total</span>' }) +
+        kpi({ etiqueta: 'Fletes del mes', icono: 'documento', valor: '<span class="cifra-conteo">' + r.fletesMes + '</span>',
+          pie: '<span class="tenue">' + money(r.ingresosMes) + '</span>' }) +
+        kpi({ etiqueta: 'En taller', icono: 'alerta', tono: 'ambar', valor: '<span class="cifra-conteo">' + r.enMantenimiento + '</span>',
+          pie: '<span class="tenue">' + alertas.length + ' por servicio</span>' }) +
+        kpi({ etiqueta: 'Costo mantenimiento', icono: 'dinero', tono: 'rojo', valor: money(r.costoMantenimientoMes, true),
+          pie: '<span class="tenue">Del mes</span>' }) +
+      '</div>' +
+      '<section class="tarjeta"><header class="tarjeta__cab"><div><h2>Flota y transporte</h2>' +
+        '<p>Vehículos, fletes y mantenimiento en un solo lugar.</p></div>' +
+        badge(r.pendientes ? 'por_verificar' : 'verificado', r.pendientes + ' flete(s) pendiente(s)') + '</header>' + tabs + '</section>' +
+      cuerpo;
+
+    return layout({ titulo: 'Flota', subtitulo: 'Vehículos, fletes y mantenimiento.', activo: 'flota', contenido: contenido });
+  }
+

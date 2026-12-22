@@ -1,0 +1,38 @@
+[
+  {
+    "id": "00-portada",
+    "texto": "Bienvenido a Costear Agrícola 2.0: la gestión de su finca, desde la producción hasta el resultado, en un solo archivo."
+  },
+  {
+    "id": "01-tablero",
+    "texto": "El tablero reúne ingresos, costos, resultado, caja y cartera. Los avisos le dicen qué atender hoy, y las acciones rápidas registran el día en pocos clics."
+  },
+  {
+    "id": "02-siembra",
+    "texto": "En Siembra, cada lote tiene su costo por hectárea y por kilo, la estructura por rubro y la producción real frente a la proyectada."
+  },
+  {
+    "id": "03-ganaderia",
+    "texto": "Engorde calcula la ganancia media diaria y el margen; Ordeño mide litros, autoconsumo y costo por litro. Así sabe cuánto gana cada actividad."
+  },
+  {
+    "id": "04-fichas",
+    "texto": "Las fichas de animales dan trazabilidad por arete: pesajes, sanidad, reproducción y salidas. Sus costos se suman automáticamente al corral."
+  },
+  {
+    "id": "05-inventario",
+    "texto": "El inventario valora las existencias a costo promedio, lleva kardex y descuenta recetas de aplicación, sin permitir stock negativo."
+  },
+  {
+    "id": "06-nomina-costos",
+    "texto": "Personal y nómina controla adelantos y pagos. Los centros de costo distribuyen gastos por etapa y por U A B, y la lectura NIC cuarenta y uno compara costo y valor razonable."
+  },
+  {
+    "id": "07-informes",
+    "texto": "Compras, gastos y ventas alimentan inventario y cartera. Después descargue informes en Excel o en PDF, o el libro completo con diecinueve hojas."
+  },
+  {
+    "id": "08-cierre",
+    "texto": "Todo funciona sin internet, con respaldo validado y los datos en su equipo. Costear Agrícola: menos hojas de cálculo, mejores decisiones."
+  }
+]

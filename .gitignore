@@ -1,0 +1,34 @@
+# Datos locales y copias de estado
+data/
+costear-respaldo-*.json
+*.db
+*.db-shm
+*.db-wal
+
+# Vistas y temporales de desarrollo
+.tmp-*
+.tmp/
+*.log
+*.tmp
+
+# Secretos y configuración local
+.env
+.env.*
+*.pem
+*.key
+
+# Dependencias y caché
+node_modules/
+.npm-cache/
+.vercel/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Intermedios de generación de video
+demo/video-work/tmp/
+
+# Sistema
+Thumbs.db
+.DS_Store

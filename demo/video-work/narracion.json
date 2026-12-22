@@ -1,0 +1,52 @@
+[
+  {
+    "id": "00-intro",
+    "titulo": "Demo guiada de Costear",
+    "texto": "Bienvenido a la demo guiada de Costear. Un sistema completo para probar compras, inventarios, costos, producción, ventas, nómina y contabilidad con datos ya conectados."
+  },
+  {
+    "id": "01-demo",
+    "titulo": "Abrir la demo",
+    "texto": "Para empezar, ejecuta abrir-demo punto cmd. Se abre esta página con las credenciales: correo demo arroba costear punto test, clave demo uno dos tres cuatro, rol administrador. Pulsa Abrir demo."
+  },
+  {
+    "id": "02-panel",
+    "titulo": "Centro de control",
+    "texto": "Ya dentro, el panel muestra el dinero disponible, las cuentas por cobrar, las ventas del mes y lo cobrado. Arriba aparece el chip Demo y los veinticinco módulos están activos."
+  },
+  {
+    "id": "03-requisiciones",
+    "titulo": "Requisiciones",
+    "texto": "En Requisiciones, la necesidad nace como solicitud. Se aprueba y se convierte en una orden de compra en borrador. Todavía no mueve inventario ni cuentas por pagar."
+  },
+  {
+    "id": "04-compras",
+    "titulo": "Compras e inventarios",
+    "texto": "En Compras, una orden mixta recibe mercancía e insumos. El producto entra al inventario de ventas, el insumo al almacén de producción y el kardex deja la referencia de la orden."
+  },
+  {
+    "id": "05-costos",
+    "titulo": "Costos y CIF",
+    "texto": "En Costeo, los gastos operativos, la parte indirecta de la nómina y la depreciación se prorratean al CIF. El costo por hora y el precio sugerido se recalculan."
+  },
+  {
+    "id": "06-produccion",
+    "titulo": "Producción y calidad",
+    "texto": "En Producción, la orden consume la receta, descuenta insumos, genera producto terminado y registra el control de calidad del lote."
+  },
+  {
+    "id": "07-ventas",
+    "titulo": "Ventas y factura electrónica",
+    "texto": "En Ventas, la factura de contado ya tiene su factura electrónica con número efe y PDF. También puedes probar ventas a crédito, límite de crédito y devoluciones."
+  },
+  {
+    "id": "08-contabilidad",
+    "titulo": "Contabilidad gerencial",
+    "texto": "En Contabilidad, los asientos automáticos cuadran débito y crédito. El balance general muestra activo igual a pasivo más patrimonio, con capital y resultados separados."
+  },
+  {
+    "id": "09-cierre",
+    "titulo": "Todo conectado",
+    "texto": "La demo incluye una guía de veinticuatro comprobaciones y deja la nómina sin generar para que la generes tú. Reinicia los datos cuando quieras. Costear: todo conectado."
+  }
+]

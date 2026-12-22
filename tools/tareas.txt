@@ -1,0 +1,202 @@
+  // ---------------------------------------------------------- tareas y recordatorios
+
+  let diaTarea = '';
+  let mesTarea = '';
+
+  const PRIORIDADES_TAREA = [['alta', 'Alta'], ['media', 'Media'], ['baja', 'Baja']];
+
+  function responsableDe(id) {
+    return estado.usuarios.filter(function (u) { return u.id === Number(id); })[0] || null;
+  }
+
+  function tareasVisibles() {
+    return estado.tareas.slice().sort(function (a, b) {
+      if (a.estado !== b.estado) return a.estado === 'pendiente' ? -1 : 1;
+      const ka = a.fecha + (a.hora || '');
+      const kb = b.fecha + (b.hora || '');
+      return ka < kb ? -1 : ka > kb ? 1 : 0;
+    });
+  }
+
+  function resumenTareas() {
+    const hoy = estado.hoy;
+    const clave = mesDe(hoy);
+    const pendientes = estado.tareas.filter(function (t) { return t.estado === 'pendiente'; });
+    return {
+      total: estado.tareas.length,
+      pendientes: pendientes.length,
+      vencidas: pendientes.filter(function (t) { return t.fecha < hoy; }).length,
+      hoy: pendientes.filter(function (t) { return t.fecha === hoy; }).length,
+      hechasMes: estado.tareas.filter(function (t) {
+        return t.estado === 'hecha' && mesDe(t.completado || t.fecha) === clave;
+      }).length,
+    };
+  }
+
+  function crearTarea(datos) {
+    const no = permiso('tareas.gestionar');
+    if (no) return fallo(no);
+
+    const titulo = String(datos.titulo || '').trim();
+    if (!titulo) return fallo('El título es obligatorio');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(datos.fecha || ''))) return fallo('Indique una fecha válida');
+    const responsable = Number(datos.responsable_id) || 0;
+    if (!responsableDe(responsable)) return fallo('Asigne un responsable válido');
+
+    const id = siguienteId('tareas');
+    estado.tareas.push({
+      id: id, titulo: titulo.slice(0, 120), detalle: String(datos.detalle || '').slice(0, 300),
+      responsable_id: responsable, fecha: datos.fecha,
+      hora: /^\d{2}:\d{2}$/.test(String(datos.hora || '')) ? datos.hora : '',
+      prioridad: ['alta', 'media', 'baja'].indexOf(datos.prioridad) >= 0 ? datos.prioridad : 'media',
+      recordatorio: datos.recordatorio === '1' ? 1 : 0,
+      estado: 'pendiente', creado: estado.hoy, completado: '',
+    });
+    registrar('tarea.creada', 'tarea', id, titulo);
+    guardar(estado);
+    return exito({ id: id });
+  }
+
+  function alternarTarea(id) {
+    const no = permiso('tareas');
+    if (no) return fallo(no);
+    const tarea = estado.tareas.filter(function (t) { return t.id === Number(id); })[0];
+    if (!tarea) return fallo('Tarea no encontrada');
+    tarea.estado = tarea.estado === 'pendiente' ? 'hecha' : 'pendiente';
+    tarea.completado = tarea.estado === 'hecha' ? estado.hoy : '';
+    registrar('tarea.estado', 'tarea', tarea.id, tarea.estado);
+    guardar(estado);
+    return exito({ estado: tarea.estado });
+  }
+
+  function borrarTarea(id) {
+    const no = permiso('tareas.gestionar');
+    if (no) return fallo(no);
+    const tarea = estado.tareas.filter(function (t) { return t.id === Number(id); })[0];
+    if (!tarea) return fallo('Tarea no encontrada');
+    estado.tareas = estado.tareas.filter(function (t) { return t.id !== Number(id); });
+    registrar('tarea.borrada', 'tarea', id, tarea.titulo);
+    guardar(estado);
+    return exito({});
+  }
+
+  function calendarioTareas(clave) {
+    const partes = String(clave).split('-').map(Number);
+    const anio = partes[0];
+    const mes = partes[1];
+    const primerDia = new Date(Date.UTC(anio, mes - 1, 1));
+    const totalDias = new Date(Date.UTC(anio, mes, 0)).getUTCDate();
+    const hueco = (primerDia.getUTCDay() + 6) % 7;
+
+    let html = '<div class="cal"><div class="cal__cab">' +
+      ['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(function (d) { return '<span>' + d + '</span>'; }).join('') +
+      '</div><div class="cal__rejilla">';
+
+    for (let i = 0; i < hueco; i++) html += '<div class="cal__dia cal__dia--fuera"></div>';
+
+    for (let d = 1; d <= totalDias; d++) {
+      const fecha = clave + '-' + String(d).padStart(2, '0');
+      const delDia = estado.tareas.filter(function (t) { return t.fecha === fecha; });
+      const pendientes = delDia.filter(function (t) { return t.estado === 'pendiente'; });
+      const clases = ['cal__dia'];
+      if (fecha === estado.hoy) clases.push('is-hoy');
+      if (fecha === diaTarea) clases.push('is-elegido');
+      if (pendientes.some(function (t) { return t.fecha < estado.hoy; })) clases.push('is-vencida');
+
+      html += '<button type="button" class="' + clases.join(' ') + '" data-accion="tarea-dia" data-fecha="' + fecha + '">' +
+        '<span class="cal__num">' + d + '</span>' +
+        (pendientes.length ? '<span class="cal__punto">' + pendientes.length + '</span>' : '') +
+        pendientes.slice(0, 2).map(function (t) {
+          return '<span class="cal__tarea">' + esc(t.titulo) + '</span>';
+        }).join('') +
+        '</button>';
+    }
+
+    html += '</div></div>';
+    return html;
+  }
+
+  function vistaTareas(params) {
+    const gestor = !permiso('tareas.gestionar');
+    const clave = mesTarea || mesDe(estado.hoy);
+    const r = resumenTareas();
+    const lista = diaTarea
+      ? estado.tareas.filter(function (t) { return t.fecha === diaTarea; })
+      : tareasVisibles();
+
+    const periodo = '<div class="barra-filtros" style="justify-content:space-between;align-items:center">' +
+      '<button type="button" class="btn btn--fantasma btn--sm" data-accion="tarea-mes" data-mes="' + mesVecino(clave, -1) + '">← ' + esc(fmtMes(mesVecino(clave, -1))) + '</button>' +
+      '<strong>' + esc(fmtMes(clave)) + '</strong>' +
+      '<button type="button" class="btn btn--fantasma btn--sm" data-accion="tarea-mes" data-mes="' + mesVecino(clave, 1) + '">' + esc(fmtMes(mesVecino(clave, 1))) + ' →</button>' +
+      '</div>';
+
+    const formulario = gestor
+      ? '<section class="tarjeta"><header class="tarjeta__cab"><div><h2>Nueva tarea</h2>' +
+        '<p>Asígnela a un usuario y, si quiere, márquela como recordatorio.</p></div></header>' +
+        '<form data-form="tarea">' +
+        '<div class="rejilla rejilla--3">' +
+          '<label class="campo"><span>Título</span><input name="titulo" required placeholder="Cobrar a…"></label>' +
+          '<label class="campo"><span>Responsable</span><select name="responsable_id" required>' +
+            estado.usuarios.filter(function (u) { return u.activo !== 0; }).map(function (u) {
+              return '<option value="' + u.id + '">' + esc(u.nombre) + '</option>';
+            }).join('') + '</select></label>' +
+          '<label class="campo"><span>Fecha</span><input type="date" name="fecha" required value="' +
+            (diaTarea || estado.hoy) + '"></label>' +
+        '</div><div class="rejilla rejilla--3">' +
+          '<label class="campo"><span>Hora (opcional)</span><input type="time" name="hora"></label>' +
+          '<label class="campo"><span>Prioridad</span><select name="prioridad">' +
+            PRIORIDADES_TAREA.map(function (p) { return '<option value="' + p[0] + '">' + p[1] + '</option>'; }).join('') +
+          '</select></label>' +
+          '<label class="campo campo--check"><span>Recordatorio</span>' +
+            '<input type="checkbox" name="recordatorio" value="1" checked></label>' +
+        '</div>' +
+        '<label class="campo"><span>Detalle (opcional)</span><input name="detalle" placeholder="Qué hay que hacer"></label>' +
+        '<div class="acciones-form"><button class="btn btn--primario" type="submit">Asignar tarea</button></div>' +
+        '</form></section>'
+      : '';
+
+    const filas = lista.map(function (t) {
+      const quien = responsableDe(t.responsable_id);
+      const vencida = t.estado === 'pendiente' && t.fecha < estado.hoy;
+      const tono = t.estado === 'hecha' ? 'verde' : vencida ? 'rojo' : (t.fecha === estado.hoy ? 'ambar' : '');
+      return '<tr' + (t.estado === 'hecha' ? ' class="is-hecha"' : '') + '>' +
+        '<td><strong>' + esc(t.titulo) + '</strong>' +
+          (t.detalle ? '<small class="tenue">' + esc(t.detalle) + '</small>' : '') + '</td>' +
+        '<td class="tenue">' + esc(quien ? quien.nombre : 'Sin asignar') + '</td>' +
+        '<td class="tenue">' + fmtFecha(t.fecha) + (t.hora ? ' · ' + esc(t.hora) : '') + '</td>' +
+        '<td>' + badge(tono || 'por_verificar', t.estado === 'hecha' ? 'Hecha' : vencida ? 'Vencida' : t.prioridad) + '</td>' +
+        '<td class="num">' +
+          '<button class="btn btn--fantasma btn--mini" type="button" data-accion="tarea-hecha" data-id="' + t.id + '">' +
+            (t.estado === 'hecha' ? 'Reabrir' : 'Listo') + '</button>' +
+          (gestor ? ' <button class="btn btn--fantasma btn--mini" type="button" data-accion="tarea-borrar" data-id="' + t.id + '">Borrar</button>' : '') +
+        '</td></tr>';
+    });
+
+    const contenido =
+      '<div class="rejilla rejilla--kpi">' +
+        kpi({ etiqueta: 'Pendientes', icono: 'reloj', valor: '<span class="cifra-conteo">' + r.pendientes + '</span>', pie: '<span class="tenue">En total</span>' }) +
+        kpi({ etiqueta: 'Para hoy', icono: 'alerta', tono: 'ambar', valor: '<span class="cifra-conteo">' + r.hoy + '</span>', pie: '<span class="tenue">' + fmtFecha(estado.hoy) + '</span>' }) +
+        kpi({ etiqueta: 'Vencidas', icono: 'alerta', tono: 'rojo', valor: '<span class="cifra-conteo">' + r.vencidas + '</span>', pie: '<span class="tenue">Requieren atención</span>' }) +
+        kpi({ etiqueta: 'Hechas del mes', icono: 'verificado', tono: 'verde', valor: '<span class="cifra-conteo">' + r.hechasMes + '</span>', pie: '<span class="tenue">Completadas</span>' }) +
+      '</div>' +
+
+      '<section class="tarjeta"><header class="tarjeta__cab"><div><h2>Calendario</h2>' +
+        '<p>Pulse un día para ver o asignar sus tareas.</p></div>' +
+        (diaTarea ? '<button class="btn btn--fantasma btn--sm" type="button" data-accion="tarea-dia" data-fecha="' + diaTarea + '">Ver todas</button>' : '') +
+      '</header>' + periodo + calendarioTareas(clave) + '</section>' +
+
+      formulario +
+
+      '<section class="tarjeta"><header class="tarjeta__cab"><div><h2>' +
+        (diaTarea ? 'Tareas del ' + esc(fmtFecha(diaTarea)) : 'Todas las tareas') + '</h2>' +
+        '<p>' + lista.length + ' en la lista.</p></div></header>' +
+        tabla([{ titulo: 'Tarea' }, { titulo: 'Responsable' }, { titulo: 'Cuándo' }, { titulo: 'Estado' }, { titulo: '' }],
+          filas, 'No hay tareas en este período') + '</section>';
+
+    return layout({
+      titulo: 'Tareas',
+      subtitulo: 'Calendario de tareas y recordatorios por usuario.',
+      activo: 'tareas', contenido: contenido,
+    });
+  }
+

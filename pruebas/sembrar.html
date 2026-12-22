@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Preparando la demostración…</title>
+<style>body{font:14px "Segoe UI",sans-serif;background:#f2f7f4;color:#0b2029;display:grid;place-items:center;height:100vh;margin:0}</style>
+</head>
+<body>
+<p>Preparando la demostración…</p>
+<script>
+  // Solo para la verificación visual: carga un estado ya autenticado y abre la
+  // pantalla pedida. No forma parte del producto que se entrega.
+  (async function () {
+    try {
+      var pedido = new URLSearchParams(location.search).get('app');
+      var app = pedido === 'comercial' ? 'comercial' : pedido === 'basic' ? 'basic' : 'costear';
+      var ruta = new URLSearchParams(location.search).get('ruta') || (app === 'comercial' ? 'ventas' : 'modulos');
+      var respuesta = await fetch('estado-' + app + '.json');
+      var estado = await respuesta.json();
+      localStorage.setItem('costear.estado.v1', JSON.stringify(estado));
+      var archivo = app === 'comercial' ? 'costear-comercial.html' : app === 'basic' ? 'costear-basic.html' : 'costear.html';
+      location.replace('../' + archivo + '#/' + ruta);
+    } catch (e) {
+      document.body.innerHTML = '<p>Error al preparar: ' + e.message + '</p>';
+    }
+  })();
+</script>
+</body>
+</html>

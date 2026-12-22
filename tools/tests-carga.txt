@@ -1,0 +1,109 @@
+// ------------------------------------------------------------ carga masiva por área
+
+prueba('carga masiva: diez áreas, cada una con su plantilla', () => {
+  T.setRol('admin');
+  const ids = T.AREAS_CARGA.map((a) => a.id);
+  igual(ids.length, 10, 'diez áreas');
+  ['clientes', 'proveedores', 'vendedores', 'usuarios', 'empleados', 'inventario',
+    'bancos', 'cxc', 'cxp', 'gastos'].forEach((id) => afirmar(ids.indexOf(id) >= 0, 'falta ' + id));
+  T.AREAS_CARGA.forEach((a) => afirmar(a.columnas.length >= 3, 'columnas en ' + a.id));
+
+  const libro = T.plantillaCargaInicial();
+  igual(libro.hojas.length, 11, 'instrucciones + diez áreas');
+  const una = T.plantillaArea(T.areaCarga('cxc'));
+  igual(una.hojas.length, 2, 'instrucciones + área');
+
+  const html = Vistas.carga();
+  afirmar(html.includes('Carga masiva por área'), 'título del módulo');
+  afirmar(html.includes('area=cxc'), 'pestaña de CxC');
+  afirmar(html.includes('plantilla-area'), 'botón de plantilla por área');
+});
+
+prueba('carga masiva: la plantilla completa se genera y se vuelve a leer', () => {
+  T.setRol('admin');
+  const bytes = T.generarXlsx(T.plantillaCargaInicial());
+  return T.leerXlsx(bytes).then((hojas) => {
+    ['clientes', 'proveedores', 'vendedores', 'usuarios', 'inventario', 'bancos', 'cxc', 'cxp', 'gastos']
+      .forEach((h) => afirmar(hojas[h], 'falta la hoja ' + h));
+
+    const clientes = T.tablaDeFilas(hojas.clientes, ['nombre', 'rif', 'telefono']);
+    igual(clientes[0].nombre, 'Cliente de ejemplo', 'cliente leído');
+    const productos = T.tablaDeFilas(hojas.inventario, ['sku', 'nombre', 'precio']);
+    igual(productos[0].sku, 'PRO-001', 'producto leído');
+  });
+});
+
+prueba('carga masiva: clientes, cartera y proveedores', () => {
+  T.setRol('admin');
+  const mes = T.estado.hoy.slice(0, 7);
+  const ventasAntes = Consultas.ventasDelMes(mes);
+
+  const hojas = {
+    clientes: [['Nombre', 'RIF'], ['Cliente Cartera', 'J-9']],
+    proveedores: [['Nombre', 'RIF', 'Dias credito'], ['Prov Cartera', 'J-8', 30]],
+    cxc: [['Cliente', 'Monto USD', 'Vence'], ['Cliente Cartera', 500, '2026-12-31']],
+    cxp: [['Proveedor', 'Monto USD', 'Vence'], ['Prov Cartera', 300, '2026-12-15']],
+  };
+  const areas = T.analizarAreas(hojas);
+  afirmar(T.aplicarAreaSuelta('clientes', areas.clientes.items, false).ok, 'clientes');
+  afirmar(T.aplicarAreaSuelta('proveedores', areas.proveedores.items, false).ok, 'proveedores');
+
+  const rCxc = T.aplicarAreaSuelta('cxc', areas.cxc.items, false);
+  afirmar(rCxc.ok, 'cxc: ' + rCxc.error);
+  const apertura = T.estado.facturas.filter((f) => f.apertura)[0];
+  afirmar(apertura, 'factura de apertura creada');
+  igual(apertura.saldo_cents, 50000, 'saldo de la apertura');
+  igual(apertura.vencimiento, '2026-12-31', 'fecha de vencimiento');
+  afirmar(Consultas.cxcPorVencimiento().total >= 50000, 'suma a la cartera');
+  igual(Consultas.ventasDelMes(mes), ventasAntes, 'la apertura no cuenta como venta');
+
+  const rCxp = T.aplicarAreaSuelta('cxp', areas.cxp.items, false);
+  afirmar(rCxp.ok, 'cxp: ' + rCxp.error);
+  const compra = T.estado.compras.filter((c) => c.apertura)[0];
+  afirmar(compra, 'compra de apertura');
+  igual(compra.vencimiento, '2026-12-15', 'vence según el archivo');
+  afirmar(Consultas.cxpPorVencimiento().tramos.some((t) => t.filas.some((f) => f.id === compra.id)),
+    'aparece en cuentas por pagar');
+});
+
+prueba('carga masiva: bancos, gastos, vendedores y usuarios', () => {
+  T.setRol('admin');
+
+  const b = T.analizarAreas({ bancos: [['Cuenta', 'Moneda', 'Saldo'], ['Zelle', 'USD', 999]] });
+  afirmar(T.aplicarAreaSuelta('bancos', b.bancos.items, false).ok, 'bancos');
+  igual(T.estado.cuentas.filter((c) => c.nombre === 'Zelle')[0].saldo_inicial_cents, 99900, 'saldo actualizado');
+
+  const g = T.analizarAreas({ gastos: [['Descripcion', 'Categoria', 'Monto USD', 'Dia'], ['Internet', 'Servicios', 60, 10]] });
+  afirmar(T.aplicarAreaSuelta('gastos', g.gastos.items, false).ok, 'gastos');
+  afirmar(T.estado.gastos_fijos.some((x) => x.descripcion === 'Internet'), 'gasto fijo creado');
+
+  const v = T.analizarAreas({ vendedores: [['Nombre', 'Meta USD'], ['Vendedor Nuevo', 5000]] });
+  afirmar(T.aplicarAreaSuelta('vendedores', v.vendedores.items, false).ok, 'vendedores');
+  afirmar(T.estado.vendedores.some((x) => x.nombre === 'Vendedor Nuevo'), 'vendedor creado');
+
+  const u = T.analizarAreas({ usuarios: [['Nombre', 'Correo', 'Rol'], ['Nuevo User', 'u@x.com', 'vendedor']] });
+  afirmar(T.aplicarAreaSuelta('usuarios', u.usuarios.items, false).ok, 'usuarios');
+  afirmar(T.estado.usuarios.some((x) => x.email === 'u@x.com'), 'usuario creado');
+});
+
+prueba('carga masiva: valida antes de aplicar', () => {
+  T.setRol('admin');
+  const areas = T.analizarAreas({
+    cxc: [['Cliente', 'Monto USD', 'Vence'], ['No Existe', 100, '2026-12-31'], ['X', 0, '2026-12-31']],
+    usuarios: [['Nombre', 'Rol'], ['Alguien', 'superadmin']],
+  });
+  afirmar(areas.cxc.errores.length >= 2, 'CxC detecta cliente y monto');
+  afirmar(/no existe el cliente/.test(areas.cxc.errores[0]), 'mensaje de cliente');
+  igual(areas.usuarios.errores.length, 1, 'rol inválido detectado');
+
+  const r = T.importarCargaInicial({ cxc: [['Cliente', 'Monto USD', 'Vence'], ['No Existe', 100, '2026-12-31']] }, {});
+  afirmar(!r.ok, 'no aplica con errores');
+});
+
+prueba('carga masiva: permisos por área', () => {
+  T.setRol('vendedor');
+  afirmar(!T.aplicarAreaSuelta('clientes', [{ nombre: 'X' }], false).ok, 'el vendedor no carga');
+  T.setRol('admin');
+  afirmar(T.aplicarAreaSuelta('clientes', [], false).ok === false, 'sin filas no aplica');
+});
+

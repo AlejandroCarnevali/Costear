@@ -1,0 +1,1105 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Costear · Manual de uso</title>
+<style>
+  :root{
+    --verde:#0e6b59; --verde2:#2dd4ab; --tinta:#0b2029; --tinta2:#36545a; --tenue:#6f898d;
+    --linea:#d7e6e0; --fondo:#eef5f1; --papel:#fff; --ambar:#9a6a14; --rojo:#a83b3b;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--fondo);color:var(--tinta);font:15px/1.6 "Segoe UI",system-ui,sans-serif}
+  a{color:var(--verde);text-decoration:none}
+  .barra{position:sticky;top:0;z-index:20;background:rgba(7,35,31,.96);backdrop-filter:blur(8px);
+    color:#eafaf4;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+    padding:10px 22px;border-bottom:1px solid #1c4a40}
+  .barra strong{font-size:13px;letter-spacing:.2px}
+  .barra nav{display:flex;gap:8px;flex-wrap:wrap}
+  .barra a{color:#d9f5ec;border:1px solid #2b5a4e;border-radius:9px;padding:6px 11px;font-size:12px;font-weight:650}
+  .barra a.primario{background:linear-gradient(145deg,#2dd4ab,#0e9b7e);color:#04211c;border-color:transparent}
+  .manual{max-width:210mm;margin:24px auto 60px;background:var(--papel);box-shadow:0 30px 80px -40px rgba(8,37,48,.45);
+    padding:0 0 30px;counter-reset:figura}
+  section{break-inside:auto}
+  .portada{background:linear-gradient(145deg,#07231f 0%,#0b3f36 58%,#0e5a4b 100%);color:#fff;
+    padding:28mm 20mm 22mm;min-height:250mm;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden}
+  .portada::after{content:"";position:absolute;width:420px;height:420px;border-radius:50%;right:-150px;top:-130px;
+    background:radial-gradient(circle,rgba(45,212,171,.22),rgba(45,212,171,0) 70%)}
+  .portada__marca{display:flex;align-items:center;gap:14px;position:relative;z-index:1}
+  .logo{width:58px;height:58px;border-radius:16px;background:linear-gradient(145deg,#2dd4ab,#0e9b7e);
+    display:grid;place-items:center;color:#04211c;font-weight:900;font-size:26px}
+  .portada__marca strong{display:block;font-size:24px;letter-spacing:-.5px}
+  .portada__marca small{display:block;color:#9fd3c5;font-size:10px;letter-spacing:.16em;margin-top:2px}
+  .portada__etiqueta{display:inline-block;margin-top:30mm;border:1px solid #2f6b5d;background:rgba(45,212,171,.1);
+    color:#8fe8d4;border-radius:999px;padding:6px 13px;font-size:10px;font-weight:800;letter-spacing:.15em;width:max-content}
+  .portada h1{font-size:53px;line-height:1.02;letter-spacing:-2px;margin:14px 0 14px;font-weight:800}
+  .portada h1 span{color:#2dd4ab}
+  .portada p{font-size:15px;line-height:1.65;color:#c3ddd5;max-width:52ch;margin:0}
+  .portada__datos{display:flex;gap:10px;flex-wrap:wrap;margin-top:16mm}
+  .portada__datos span{border:1px solid #2a5f51;border-radius:9px;padding:8px 12px;font-size:11px;color:#b9e4d8}
+  .portada footer{font-size:10px;color:#79b3a4;margin-top:14mm;position:relative;z-index:1}
+  .creditos{padding:18mm 20mm 14mm;color:var(--tinta2);font-size:12.5px}
+  .creditos h2{font-size:22px;color:var(--tinta);margin:0 0 8px}
+  .creditos hr{border:0;border-top:1px solid var(--linea);margin:14px 0}
+  .creditos p{margin:0 0 8px}
+  .aviso-legal{border-left:4px solid var(--ambar);background:#fffaf0;padding:10px 12px;border-radius:0 8px 8px 0;font-size:11px;color:#5d4a21}
+  .indice{padding:0 20mm 12mm}
+  .indice h2{font-size:26px;margin:0 0 4px;letter-spacing:-.6px}
+  .indice p{color:var(--tenue);font-size:12px;margin:0 0 16px}
+  .indice ol{list-style:none;margin:0;padding:0;columns:2;column-gap:24px}
+  .indice li{break-inside:avoid;border-bottom:1px dotted var(--linea);padding:5px 0;font-size:12px}
+  .indice li a{display:flex;justify-content:space-between;gap:10px;color:var(--tinta2)}
+  .indice li b{color:var(--verde);font-size:10px;letter-spacing:.04em}
+  .capitulo{padding:0 18mm;margin-top:12mm}
+  .capitulo__numero{font-size:10px;font-weight:800;letter-spacing:.16em;color:var(--verde2);text-transform:uppercase;margin-bottom:2px}
+  .capitulo h2{font-size:27px;line-height:1.12;letter-spacing:-.8px;margin:0 0 10px;color:var(--tinta);
+    border-bottom:1px solid var(--linea);padding-bottom:8px}
+  .capitulo h3{font-size:15px;margin:18px 0 6px;color:var(--verde);letter-spacing:-.2px}
+  .capitulo p{margin:0 0 9px}
+  .capitulo ul,.capitulo ol{margin:4px 0 10px;padding-left:20px}
+  .capitulo li{margin:2px 0}
+  .capitulo table{width:100%;border-collapse:collapse;font-size:10.5px;margin:8px 0 12px;break-inside:auto}
+  .capitulo th{background:#eaf5f0;color:#144b40;text-align:left;font-weight:750;padding:6px 7px;border:1px solid var(--linea)}
+  .capitulo td{padding:5px 7px;border:1px solid var(--linea);vertical-align:top}
+  .capitulo tr{break-inside:avoid}
+  .capitulo code,.ruta{font-family:ui-monospace,Consolas,monospace;font-size:9.5pt;background:#eef7f3;
+    border:1px solid #d5e8e0;border-radius:4px;padding:1px 4px;color:#0d5c4d}
+  .nota{background:#effaf5;border:1px solid #cfeade;border-left:4px solid var(--verde2);border-radius:0 8px 8px 0;
+    padding:9px 12px;font-size:11px;color:#255a4e;margin:10px 0}
+  .peligro{background:#fff5f4;border:1px solid #f0d3cf;border-left:4px solid var(--rojo);border-radius:0 8px 8px 0;
+    padding:9px 12px;font-size:11px;color:#6b2b25;margin:10px 0}
+  .pasos{background:#f7fbf9;border:1px solid var(--linea);border-radius:10px;padding:10px 13px;margin:10px 0}
+  .pasos ol{margin:0;padding-left:18px}
+  .figura{margin:12px 0 14px;break-inside:avoid}
+  .figura img{display:block;width:100%;height:auto;border:1px solid #cfe0d9;border-radius:8px;box-shadow:0 10px 24px -18px rgba(8,37,48,.5)}
+  .figura figcaption{font-size:9px;color:var(--tenue);margin-top:4px;line-height:1.4}
+  .kpi-rejilla{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+  .kpi{border:1px solid var(--linea);border-radius:9px;padding:8px 10px;background:#f8fcfa}
+  .kpi b{display:block;font-size:17px;color:var(--verde);letter-spacing:-.4px}
+  .kpi span{font-size:9px;color:var(--tenue);text-transform:uppercase;letter-spacing:.05em}
+  .ruta-tabla td:first-child{font-weight:650;white-space:nowrap}
+  .firma{margin-top:16mm;border-top:1px solid var(--linea);padding-top:8px;font-size:11px;color:var(--tenue)}
+  @media print{
+    body{background:#fff}
+    .barra,.no-print{display:none !important}
+    .manual{max-width:none;margin:0;box-shadow:none;padding:0}
+    .capitulo{break-before:page;padding:0}
+    .portada{break-after:page;min-height:auto;height:267mm}
+    .creditos,.indice{break-after:page}
+    .capitulo h2{break-after:avoid}
+    .capitulo h3{break-after:avoid}
+    .figura{break-inside:avoid}
+    .nota,.peligro,.pasos{break-inside:avoid}
+    .indice ol{columns:2}
+    a{color:inherit}
+  }
+  @page{size:A4;margin:0}
+</style>
+</head>
+<body>
+
+<div class="barra no-print">
+  <strong>Costear · Manual de uso · versión 1.0</strong>
+  <nav>
+    <a class="primario" href="MANUAL-DE-USO.pdf" download>Descargar PDF</a>
+    <a href="#" onclick="window.print();return false;">Imprimir</a>
+    <a href="../demo/index.html">Demo guiada</a>
+    <a href="../costear.html">Abrir Costear</a>
+  </nav>
+</div>
+
+<main class="manual">
+
+<section class="portada">
+  <div class="portada__marca">
+    <div class="logo">C</div>
+    <div><strong>Costear</strong><small>COSTOS Y GESTIÓN</small></div>
+  </div>
+  <div>
+    <div class="portada__etiqueta">MANUAL DE USO · VERSIÓN 1.0</div>
+    <h1>Todo el sistema,<br><span>paso a paso.</span></h1>
+    <p>Guía práctica para operar Costear: ventas, compras, inventarios, costos,
+      producción, nómina, finanzas y contabilidad gerencial.</p>
+    <div class="portada__datos">
+      <span>Edición distribución · 25 módulos</span>
+      <span>Noviembre 2026</span>
+      <span>Archivo único · sin instalación</span>
+    </div>
+  </div>
+  <footer>Alejandro Carnevali · © 2026 · Todos los derechos reservados</footer>
+</section>
+
+<section class="creditos">
+  <h2>Cómo usar este manual</h2>
+  <p>El manual sigue la orden natural de una operación: primero la empresa y los
+    usuarios, después los datos maestros, las compras, los costos, la producción,
+    las ventas, el dinero y los reportes. Cada capítulo indica la ruta de la
+    pantalla y los pasos concretos.</p>
+  <p><strong>Convenciones:</strong> los botones se escriben en <strong>negrita</strong>;
+    las rutas internas se muestran como <code>#/ventas</code>; las alertas
+    importantes aparecen en recuadros verdes o rojos. “Haga” describe la acción y
+    “Debe ver” el resultado esperado.</p>
+  <p><strong>Alcance:</strong> este manual cubre la <strong>edición distribución</strong>
+    de Costear, que incluye los 25 módulos del catálogo. Las ediciones Comercial y
+    Basic son subconjuntos del mismo motor; si un módulo no aparece, revise la
+    licencia en <code>#/modulos</code>. Costear Agrícola y Costear 3D tienen su
+    propia guía.</p>
+  <hr>
+  <div class="aviso-legal"><strong>Aviso.</strong> Costear es una herramienta de
+    gestión. La contabilidad incluida es <strong>gerencial</strong> y no sustituye
+    libros certificados, cierres auditados ni declaraciones fiscales. El pedido
+    electrónica genera un PDF de control; no transmite a una autoridad fiscal.
+    Verifique siempre los importes y conserve sus respaldos.</div>
+  <div class="kpi-rejilla">
+    <div class="kpi"><span>Navegador</span><b>Chrome / Edge</b></div>
+    <div class="kpi"><span>Datos</span><b>En su equipo</b></div>
+    <div class="kpi"><span>Respaldo</span><b>JSON</b></div>
+  </div>
+  <div class="nota"><strong>Ruta de lectura:</strong> si es su primera vez, lea las
+    secciones 1 a 4, cargue los maestros (5 a 7), pruebe una compra y una venta
+    (8, 14) y cierre con nómina, conciliación y contabilidad (18 a 21). Las
+    secciones 28 a 31 son de consulta rápida.</div>
+  <h3>Las nueve áreas</h3>
+  <table>
+    <thead><tr><th>Área</th><th>Para qué sirve</th></tr></thead>
+    <tbody>
+      <tr><td>Panel</td><td>Control diario, alertas, tareas y mensajes.</td></tr>
+      <tr><td>Comercial</td><td>Clientes, ventas, órdenes, vendedores y cobranza.</td></tr>
+      <tr><td>Almacén</td><td>Inventario, compras, proveedores, requisiciones y flota.</td></tr>
+      <tr><td>Costos</td><td>Insumos, recetas, producción, terminados y activos.</td></tr>
+      <tr><td>Caja y finanzas</td><td>Caja/POS, devoluciones, gastos, CxC, CxP, conciliación y contabilidad.</td></tr>
+      <tr><td>Impuestos</td><td>Libros de ventas, compras e inventario; IVA.</td></tr>
+      <tr><td>Análisis</td><td>Reportes, kardex, vencimientos y clientes inactivos.</td></tr>
+      <tr><td>Personal</td><td>Nómina, tiempos y prestaciones.</td></tr>
+      <tr><td>Sistema</td><td>Módulos, carga masiva, suscripción y ajustes.</td></tr>
+    </tbody>
+  </table>
+  <p style="margin-top:10px;font-size:10px;color:#8aa3a6">Versión del documento: 1.0 ·
+    Fecha: 28/11/2026 · Producto: Costear 2026 · Autor: Alejandro Carnevali.</p>
+</section>
+
+<nav class="indice">
+  <h2>Contenido</h2>
+  <p>31 secciones · guía de operación, preguntas frecuentes y checklist.</p>
+  <ol>
+    <li><a href="#c1"><span>Qué es Costear</span><b>01</b></a></li>
+    <li><a href="#c2"><span>Instalación y apertura</span><b>02</b></a></li>
+    <li><a href="#c3"><span>Cuenta, roles y licencia</span><b>03</b></a></li>
+    <li><a href="#c4"><span>La interfaz y el panel</span><b>04</b></a></li>
+    <li><a href="#c5"><span>Clientes</span><b>05</b></a></li>
+    <li><a href="#c6"><span>Productos e inventario</span><b>06</b></a></li>
+    <li><a href="#c7"><span>Proveedores</span><b>07</b></a></li>
+    <li><a href="#c8"><span>Compras</span><b>08</b></a></li>
+    <li><a href="#c9"><span>Requisiciones</span><b>09</b></a></li>
+    <li><a href="#c10"><span>Costos: unidades e insumos</span><b>10</b></a></li>
+    <li><a href="#c11"><span>Recetas y costeo</span><b>11</b></a></li>
+    <li><a href="#c12"><span>Producción y calidad</span><b>12</b></a></li>
+    <li><a href="#c13"><span>Inventarios de producción</span><b>13</b></a></li>
+    <li><a href="#c14"><span>Ventas y pedidos</span><b>14</b></a></li>
+    <li><a href="#c15"><span>Crédito, FE y devoluciones</span><b>15</b></a></li>
+    <li><a href="#c16"><span>Caja y POS</span><b>16</b></a></li>
+    <li><a href="#c17"><span>Gastos</span><b>17</b></a></li>
+    <li><a href="#c18"><span>Nómina y tiempos</span><b>18</b></a></li>
+    <li><a href="#c19"><span>Finanzas y cartera</span><b>19</b></a></li>
+    <li><a href="#c20"><span>Conciliación bancaria</span><b>20</b></a></li>
+    <li><a href="#c21"><span>Contabilidad gerencial</span><b>21</b></a></li>
+    <li><a href="#c22"><span>Impuestos y libros</span><b>22</b></a></li>
+    <li><a href="#c23"><span>Reportes y relaciones</span><b>23</b></a></li>
+    <li><a href="#c24"><span>Tareas y mensajes</span><b>24</b></a></li>
+    <li><a href="#c25"><span>Módulos y suscripción</span><b>25</b></a></li>
+    <li><a href="#c26"><span>Ajustes, respaldo y seguridad</span><b>26</b></a></li>
+    <li><a href="#c27"><span>Demo y video</span><b>27</b></a></li>
+    <li><a href="#c28"><span>Preguntas frecuentes</span><b>28</b></a></li>
+    <li><a href="#c29"><span>Límites y buenas prácticas</span><b>29</b></a></li>
+    <li><a href="#c30"><span>Glosario y rutas</span><b>30</b></a></li>
+    <li><a href="#c31"><span>Checklist de puesta en marcha</span><b>31</b></a></li>
+  </ol>
+</nav>
+
+<!-- 01 -->
+<section class="capitulo" id="c1">
+  <div class="capitulo__numero">Sección 01</div>
+  <h2>Qué es Costear</h2>
+  <p>Costear es un sistema de gestión para pequeñas y medianas empresas. Une en un
+    solo flujo las ventas, las compras, los inventarios, la estructura de costos,
+    la producción, la nómina, la caja, las cuentas por cobrar y por pagar, los
+    impuestos y la contabilidad gerencial.</p>
+  <div class="kpi-rejilla">
+    <div class="kpi"><span>Módulos</span><b>25</b></div>
+    <div class="kpi"><span>Ediciones</span><b>3 + 2</b></div>
+    <div class="kpi"><span>Dependencias</span><b>Cero</b></div>
+  </div>
+  <h3>Qué resuelve</h3>
+  <ul>
+    <li><strong>Comercial:</strong> clientes, pedidos, cobranza, vendedores y devoluciones.</li>
+    <li><strong>Almacén:</strong> productos, existencias, mínimos, compras, proveedores, requisiciones y flota.</li>
+    <li><strong>Costos:</strong> insumos, recetas, mano de obra, CIF, producción, calidad, terminados y activos.</li>
+    <li><strong>Finanzas:</strong> caja, POS, gastos, CxC, CxP, conciliación, contabilidad e IVA.</li>
+    <li><strong>Personal:</strong> nómina venezolana, tiempos y prestaciones.</li>
+    <li><strong>Análisis:</strong> reportes, kardex, vencimientos y clientes inactivos.</li>
+  </ul>
+  <h3>Ediciones</h3>
+  <table>
+    <thead><tr><th>Edición</th><th>Para quién</th><th>Qué incluye</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Distribución</strong></td><td>Operación completa</td><td>Los 25 módulos del catálogo, costos, producción, nómina, flota y contabilidad gerencial.</td></tr>
+      <tr><td><strong>Comercial</strong></td><td>Compra y venta de mercancía</td><td>Ventas, compras, inventario, caja, gastos, finanzas y reportes; sin producción.</td></tr>
+      <tr><td><strong>Basic</strong></td><td>Negocio pequeño</td><td>Ventas, compras, caja e inventario; sin Costos, Flota, Nómina ni Vendedores.</td></tr>
+      <tr><td><strong>Agrícola</strong></td><td>Fincas</td><td>Siembra, engorde, ordeño, consolidado, liquidez, gerencia, compras, gastos y ventas.</td></tr>
+      <tr><td><strong>3D</strong></td><td>Presentación</td><td>El sistema completo con una capa visual 3D; misma lógica del maestro.</td></tr>
+    </tbody>
+  </table>
+  <div class="nota"><strong>Un solo motor.</strong> Las ediciones Distribución, Comercial y
+    Basic comparten el mismo código auditado; cambian el perfil y la semilla. Los
+    datos no se comparten entre ediciones: cada archivo tiene su propio
+    <code>localStorage</code>.</div>
+  <figure class="figura"><img src="img/panel.jpg" alt="Panel de Costear"><figcaption>Figura 1. Centro de control: dinero, cartera, ventas, cobros y alertas del día.</figcaption></figure>
+</section>
+
+<!-- 02 -->
+<section class="capitulo" id="c2">
+  <div class="capitulo__numero">Sección 02</div>
+  <h2>Instalación y apertura</h2>
+  <h3>Requisitos</h3>
+  <table>
+    <thead><tr><th>Elemento</th><th>Requisito</th></tr></thead>
+    <tbody>
+      <tr><td>Navegador</td><td>Chrome, Edge o cualquier navegador moderno con <code>localStorage</code>.</td></tr>
+      <tr><td>Sistema</td><td>Windows, macOS o Linux. No requiere instalador ni permisos de administrador.</td></tr>
+      <tr><td>Datos</td><td>Se guardan en el navegador. No hay servidor obligatorio.</td></tr>
+      <tr><td>Red</td><td>Solo para actualizar tasas BCV/USDT y para la pasarela de pagos. El resto funciona sin internet.</td></tr>
+    </tbody>
+  </table>
+  <h3>Abrir la edición distribución</h3>
+  <div class="pasos"><ol>
+    <li>Entre a la carpeta <code>costear</code>.</li>
+    <li>Ejecute <code>abrir-costear.cmd</code> o abra <code>costear.html</code> con doble clic.</li>
+    <li>El sistema abre en el panel. Si es la primera vez, verá la pantalla de acceso o el registro.</li>
+  </ol></div>
+  <p>También puede abrir las otras ediciones con <code>abrir-costear-comercial.cmd</code>,
+    <code>abrir-costear-basic.cmd</code> o <code>abrir-costear-agricola.cmd</code>.
+    Costear 3D se abre desde <code>costear-completo-3d\abrir-costear-3d.cmd</code>.</p>
+  <h3>Demo guiada</h3>
+  <div class="pasos"><ol>
+    <li>Ejecute <code>costear\abrir-demo.cmd</code>.</li>
+    <li>Se abre <code>http://127.0.0.1:4175/</code> con la página de la demo.</li>
+    <li>Pulse <strong>Abrir demo</strong>. Entra con 25 módulos y datos ya conectados.</li>
+  </ol></div>
+  <p>Credenciales de la demo: <code>demo@costear.test</code> / <code>demo1234</code>.
+    Para detenerla, cierre la ventana minimizada <strong>Costear demo</strong>.</p>
+  <h3>Versión servidor (opcional)</h3>
+  <p>La carpeta <code>src/</code> contiene un backend Node + SQLite con login real y
+    siete módulos. Se abre con <code>start.cmd</code> en <code>http://127.0.0.1:4173</code>;
+    usuario <code>admin@costear.local</code> / <code>demo1234</code>. No es necesario
+    para usar el archivo único y no incluye todos los módulos del HTML.</p>
+  <div class="peligro"><strong>No mueva el archivo de carpeta sin su respaldo.</strong>
+    El estado vive en el navegador, no dentro del HTML. Si limpia los datos del
+    navegador o usa una ventana privada, pierde la información.</div>
+</section>
+
+<!-- 03 -->
+<section class="capitulo" id="c3">
+  <div class="capitulo__numero">Sección 03</div>
+  <h2>Cuenta, roles y licencia</h2>
+  <h3>Crear la cuenta</h3>
+  <p>En la pantalla de acceso elija <strong>Crear cuenta</strong>. Complete nombre,
+    correo, clave, confirmación y una pregunta de recuperación. La cuenta queda
+    guardada en este navegador. No hay recuperación por correo: conserve la
+    pregunta y la respuesta.</p>
+  <h3>Roles</h3>
+  <table>
+    <thead><tr><th>Rol</th><th>Puede</th><th>No puede</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Administrador</strong></td><td>Todo: usuarios, módulos, pagos, costos, aprobar gastos, ajustes y respaldo.</td><td>—</td></tr>
+      <tr><td><strong>Administración</strong></td><td>Ventas, compras, clientes, proveedores, costos, caja, gastos (registrar/pagar), nómina y reportes.</td><td>Aprobar gastos, gestionar usuarios, módulos o pagos.</td></tr>
+      <tr><td><strong>Despacho</strong></td><td>Crear órdenes y mover su estado (aprobar, despachar, entregar).</td><td>Generar pedidos, cobrar, costos, compras o ajustes.</td></tr>
+      <tr><td><strong>Vendedor</strong></td><td>Crear pedidos para clientes existentes; tareas y mensajes.</td><td>Generar pedidos, cobrar, crear clientes/productos, costos o ajustes.</td></tr>
+    </tbody>
+  </table>
+  <p>El selector de rol de la barra superior permite comprobar la interfaz. El
+    cambio de rol es una comodidad de la demo y del administrador; no es un sistema
+    de seguridad criptográfico. En un equipo compartido, use cuentas separadas y
+    respalde con frecuencia.</p>
+  <h3>Licencia y módulos</h3>
+  <p>En <code>#/modulos</code> active o desactive módulos. Los módulos base
+    (panel, módulos, suscripción y ajustes) no se pueden apagar. Si un módulo
+    depende de otro, el sistema impide apagarlo mientras el dependiente esté
+    activo. Al desactivar un módulo, sus datos no se borran: solo se ocultan el
+    menú y las rutas.</p>
+  <h3>Planes</h3>
+  <table>
+    <thead><tr><th>Plan</th><th>Precio referencia</th><th>Usuarios</th></tr></thead>
+    <tbody>
+      <tr><td>Básico</td><td>USD 19 / mes</td><td>1</td></tr>
+      <tr><td>Profesional</td><td>USD 39 / mes</td><td>5</td></tr>
+      <tr><td>Empresa</td><td>USD 79 / mes</td><td>Ilimitados</td></tr>
+    </tbody>
+  </table>
+  <p>La licencia por módulos se calcula en <code>#/suscripcion</code>. Sin servidor,
+    el pago se registra por transferencia y queda pendiente de verificación; en
+    modo de prueba se activa la vigencia sin cobro real. Con el backend, Stripe o
+    MercadoPago confirman por webhook firmado.</p>
+  <div class="nota"><strong>La licencia no secuestra datos.</strong> Al vencer, el
+    sistema muestra la pantalla de planes; al reactivar, el estado sigue intacto.</div>
+</section>
+
+<!-- 04 -->
+<section class="capitulo" id="c4">
+  <div class="capitulo__numero">Sección 04</div>
+  <h2>La interfaz y el panel</h2>
+  <p>La barra lateral agrupa las nueve áreas: Panel, Comercial, Almacén, Costos,
+    Caja y finanzas, Impuestos, Análisis, Personal y Sistema. La barra superior
+    muestra el área, el título, las acciones de la pantalla, el rol, la moneda y la
+    tasa del día.</p>
+  <h3>Centro de control</h3>
+  <table>
+    <thead><tr><th>Indicador</th><th>Qué mide</th></tr></thead>
+    <tbody>
+      <tr><td>Dinero disponible</td><td>Saldo de las cuentas convertido a USD con la tasa del día.</td></tr>
+      <tr><td>Cuentas por cobrar</td><td>Pedidos abiertos, vencidas y cantidad.</td></tr>
+      <tr><td>Ventas del mes</td><td>Pedidos sin IVA y comparación con el mes anterior.</td></tr>
+      <tr><td>Cobrado del mes</td><td>Pagos verificados y su variación.</td></tr>
+    </tbody>
+  </table>
+  <p>Debajo verá el gráfico de ventas y cobros de seis meses, el rendimiento por
+    vendedor, las órdenes en curso, la antigüedad de cartera, los pagos por
+    verificar, la existencia crítica, el resultado del mes y la tasa editable.</p>
+  <h3>Alertas y tareas</h3>
+  <p>Las tarjetas y alertas son accesos directos: al pulsarlas navega al módulo
+    relacionado. Las tareas tienen calendario, prioridad, responsable y
+    recordatorio; los mensajes tienen bandeja, no leídos y conversación.</p>
+  <h3>Bimoneda</h3>
+  <p>Costear guarda importes en centavos y conserva la tasa de cada documento. Los
+    documentos viejos no se reescriben cuando cambia la tasa. Puede alternar la
+    visualización USD/Bs; el valor interno no cambia.</p>
+  <div class="figura"><img src="img/demo.jpg" alt="Página de la demo"><figcaption>Figura 2. Demo guiada: credenciales, resumen y checklist de 64 comprobaciones.</figcaption></div>
+</section>
+
+<!-- 05 -->
+<section class="capitulo" id="c5">
+  <div class="capitulo__numero">Sección 05</div>
+  <h2>Clientes</h2>
+  <p>Ruta: <code>#/clientes</code>. El cliente es la base de la venta, la cartera y
+    la cobranza.</p>
+  <h3>Crear un cliente</h3>
+  <div class="pasos"><ol>
+    <li>Pulse <strong>Nuevo cliente</strong>.</li>
+    <li>Complete nombre o razón social, RIF/cédula, teléfono, correo y ciudad.</li>
+    <li>Elija tarifa (1, 2 o 3), días de crédito y límite de crédito en USD.</li>
+    <li>Guarde. El código se asigna automáticamente y no se repite.</li>
+  </ol></div>
+  <h3>Campos clave</h3>
+  <table>
+    <thead><tr><th>Campo</th><th>Uso</th></tr></thead>
+    <tbody>
+      <tr><td>Tarifa</td><td>Precio aplicado por defecto en pedidos.</td></tr>
+      <tr><td>Días de crédito</td><td>Vencimiento del pedido a crédito.</td></tr>
+      <tr><td>Límite</td><td>Máximo de saldo pendiente. <strong>0 = sin límite</strong>.</td></tr>
+      <tr><td>Vendedor</td><td>Responsable de la cartera y la meta.</td></tr>
+    </tbody>
+  </table>
+  <h3>Estado de cuenta</h3>
+  <p>Abra un cliente para ver pedidos, abonos, saldo y vencimientos. Desde ahí
+    puede ir a cobranza. Un abono no baja el saldo hasta que se verifica; mientras
+    tanto queda como pago por confirmar.</p>
+  <div class="peligro"><strong>El límite se valida al generar pedidos y al entregar un
+    orden.</strong> Si el cliente ya debe y la nueva venta supera el límite, el
+    sistema rechaza la operación. No lo fuerce bajando el límite después: primero
+    cobre o amplíe el límite con criterio.</div>
+</section>
+
+<!-- 06 -->
+<section class="capitulo" id="c6">
+  <div class="capitulo__numero">Sección 06</div>
+  <h2>Productos e inventario de mercancía</h2>
+  <p>Ruta: <code>#/inventario</code>. Es el almacén de lo que se compra terminado y
+    se vende tal cual. No confundir con los inventarios de producción
+    (insumos, materias primas, etiquetas y terminados).</p>
+  <h3>Crear un producto</h3>
+  <div class="pasos"><ol>
+    <li>Pulse <strong>Nuevo producto</strong>.</li>
+    <li>Complete SKU, nombre, categoría, unidad y costo.</li>
+    <li>Defina precio de venta, precio 2 y precio 3 si usa tarifas.</li>
+    <li>Indique stock mínimo y si está exento de IVA.</li>
+    <li>Registre la existencia inicial como apertura.</li>
+  </ol></div>
+  <h3>Movimientos</h3>
+  <table>
+    <thead><tr><th>Acción</th><th>Efecto</th></tr></thead>
+    <tbody>
+      <tr><td>Entrada / depósito</td><td>Suma existencia y deja kardex con motivo y referencia.</td></tr>
+      <tr><td>Salida</td><td>Resta existencia; no permite dejar el stock negativo.</td></tr>
+      <tr><td>Ajuste</td><td>Fija o corrige la existencia con un motivo; queda en kardex.</td></tr>
+      <tr><td>Compra recibida</td><td>Suma stock y actualiza el costo del producto.</td></tr>
+      <tr><td>Venta / devolución</td><td>Resta o repone stock según el documento.</td></tr>
+    </tbody>
+  </table>
+  <p>El kardex muestra apertura + entradas − salidas = existencia actual. Si no
+    cuadra, revise movimientos anulados o ajustes manuales.</p>
+  <div class="nota"><strong>Un producto no se borra si tiene movimientos.</strong>
+    Desactívelo para que no aparezca en ventas, sin perder el historial.</div>
+</section>
+
+<!-- 07 -->
+<section class="capitulo" id="c7">
+  <div class="capitulo__numero">Sección 07</div>
+  <h2>Proveedores</h2>
+  <p>Ruta: <code>#/proveedores</code>. Guarde razón social, RIF, contacto, teléfono,
+    correo, dirección y plazo de crédito. El plazo se usa para el vencimiento de
+    las compras a crédito.</p>
+  <p>El detalle muestra saldo por pagar, compras y pagos realizados. Un proveedor
+    con movimientos no se elimina: se desactiva.</p>
+  <h3>Buenas prácticas</h3>
+  <ul>
+    <li>Use el mismo RIF que aparece en el pedido del proveedor.</li>
+    <li>Registre el plazo real (7, 15, 30, 45 o 60 días).</li>
+    <li>No duplique proveedores por sucursal; use el campo de notas.</li>
+    <li>Antes de pagar, confirme que la compra esté recibida.</li>
+  </ul>
+</section>
+
+<!-- 08 -->
+<section class="capitulo" id="c8">
+  <div class="capitulo__numero">Sección 08</div>
+  <h2>Compras</h2>
+  <p>Ruta: <code>#/compras</code>. El registro de compra sigue el formato del libro
+    <strong>Registro_de_Compra.xlsx</strong>: datos de la factura o nota, detalle de ítems y depósito.</p>
+  <h3>Registrar la compra</h3>
+  <div class="pasos"><ol>
+    <li>Complete la sección <strong>1. Datos generales del documento</strong>: proveedor, condición, tipo de documento, número, N° de control, fecha, días de crédito, vencimiento, cuenta y <strong>depósito</strong>.</li>
+    <li>En la sección <strong>2. Detalle de ítems de la compra</strong> agregue las líneas: ítem/código, descripción, tipo de producto, cantidad y costo; el subtotal se calcula solo. El detalle trae 10 filas y <strong>Agregar línea</strong> suma más si la factura o nota trae más ítems.</li>
+    <li>Si el ítem no existe, ponga <strong>¿Crear ítem nuevo?</strong> en <strong>Sí</strong>, escriba el código y la descripción, elija unidad y precio; se crea al registrar.</li>
+    <li>Revise <strong>BI, IVA y TOTAL</strong> y pulse <strong>Registrar compra</strong>.</li>
+    <li>Pulse <strong>Documento</strong> para ver e imprimir la factura o nota; muestra el <strong>RIF, dirección y teléfono</strong> del proveedor y de la empresa.</li>
+  </ol></div>
+  <table>
+    <thead><tr><th>Condición</th><th>Al registrar</th></tr></thead>
+    <tbody>
+      <tr><td>Contado</td><td>Paga el total con IVA desde la cuenta; el banco baja y la compra queda <strong>pagada</strong>. No genera CxP.</td></tr>
+      <tr><td>Crédito</td><td>Queda <strong>recibida</strong> y el saldo entra a cuentas por pagar con el vencimiento calculado (fecha + días de crédito).</td></tr>
+    </tbody>
+  </table>
+  <h3>Pagar y devolver</h3>
+  <p>En una compra a crédito, <strong>Pagar</strong> permite abonos totales o
+    parciales; cada pago baja el banco y la CxP. Una <strong>devolución</strong> de
+    compra saca mercancía o insumo del inventario y baja la CxP; si fue de contado,
+    registra el reembolso en la cuenta que pagó.</p>
+  <div class="figura"><img src="img/compras.jpg" alt="Compra registrada"><figcaption>Figura 3. Compra registrada: los ítems entran a sus almacenes y el kardex deja la referencia.</figcaption></div>
+</section>
+
+<!-- 09 -->
+<section class="capitulo" id="c9">
+  <div class="capitulo__numero">Sección 09</div>
+  <h2>Requisiciones</h2>
+  <p>Ruta: <code>#/requisiciones</code>. La requisición es la necesidad interna antes
+    de comprar. No mueve inventario ni CxP.</p>
+  <div class="pasos"><ol>
+    <li>Pulse <strong>Crear requisición</strong>; elija proveedor sugerido, área, solicitante y prioridad.</li>
+    <li>Agregue hasta tres ítems (producto o insumo), cantidad y costo estimado.</li>
+    <li>Guarde. Nace <strong>pendiente</strong>.</li>
+    <li>Pulse <strong>Aprobar</strong>. Pasa a <strong>aprobada</strong>.</li>
+    <li>Pulse <strong>Convertir a OC</strong>. Crea una orden de compra en borrador y deja el enlace.</li>
+  </ol></div>
+  <table>
+    <thead><tr><th>Estado</th><th>Qué significa</th></tr></thead>
+    <tbody>
+      <tr><td>Pendiente</td><td>Espera aprobación; se puede anular.</td></tr>
+      <tr><td>Aprobada</td><td>Lista para convertir; todavía no compra.</td></tr>
+      <tr><td>Convertida</td><td>Ya generó una OC; no se puede anular.</td></tr>
+      <tr><td>Anulada</td><td>Se descartó sin compra.</td></tr>
+    </tbody>
+  </table>
+  <div class="nota">Recibir la OC es lo que mueve stock y CxP. Convertir solo crea el
+    documento.</div>
+</section>
+
+<!-- 10 -->
+<section class="capitulo" id="c10">
+  <div class="capitulo__numero">Sección 10</div>
+  <h2>Costos: unidades e insumos</h2>
+  <p>Rutas: <code>#/unidades</code> e <code>#/insumos</code>. El módulo de costos
+    trabaja con cuatro clases de inventario de producción: <strong>materia prima</strong>,
+    <strong>insumo</strong>, <strong>etiqueta</strong> y <strong>producto terminado</strong>.</p>
+  <h3>Unidades</h3>
+  <p>Defina conversiones como gramo/kilogramo, mililitro/litro, centímetro/metro y
+    unidad/docena. Cada insumo tiene una unidad de compra y una de consumo; el
+    sistema convierte sin perder precisión.</p>
+  <h3>Insumos</h3>
+  <div class="pasos"><ol>
+    <li>Pulse <strong>Nuevo insumo</strong>.</li>
+    <li>Complete código, nombre, clase, unidad de compra, unidad de consumo y merma.</li>
+    <li>Indique stock mínimo, costo de compra y proveedor habitual.</li>
+    <li>Registre una entrada inicial si ya tiene existencia.</li>
+  </ol></div>
+  <table>
+    <thead><tr><th>Dato</th><th>Uso</th></tr></thead>
+    <tbody>
+      <tr><td>Costo de compra</td><td>Base del costo promedio y de la receta.</td></tr>
+      <tr><td>Merma</td><td>Porcentaje que se pierde al consumir; se suma al costo.</td></tr>
+      <tr><td>Mínimo</td><td>Alerta de reposición.</td></tr>
+      <tr><td>Unidad de compra/consumo</td><td>Permite comprar en kg y consumir en g, por ejemplo.</td></tr>
+    </tbody>
+  </table>
+  <p>Las entradas por compra actualizan el costo promedio ponderado. Las salidas
+    por producción o ajuste quedan en el kardex del insumo.</p>
+  <figure class="figura"><img src="img/inventarios.jpg" alt="Inventarios de producción"><figcaption>Figura 4. Inventarios de producción: cuatro almacenes, existencia, mínimo, costo promedio y valor.</figcaption></figure>
+</section>
+
+<!-- 11 -->
+<section class="capitulo" id="c11">
+  <div class="capitulo__numero">Sección 11</div>
+  <h2>Recetas y costeo</h2>
+  <h3>Receta</h3>
+  <p>Ruta: <code>#/recetas</code>. Una receta produce un producto a partir de un lote
+    y consume insumos, mano de obra, CIF y merma.</p>
+  <div class="pasos"><ol>
+    <li>Pulse <strong>Nueva receta</strong> y escriba el <strong>nombre del producto nuevo</strong>; código, unidad y precio son opcionales. No se elige de los productos existentes.</li>
+    <li>Indique el rendimiento (unidades por lote) y los insumos con su cantidad y su merma por lÃ­nea.</li>
+    <li>Agregue horas de mano de obra y tarifa por hora.</li>
+    <li>Defina CIF por lote y el porcentaje de merma general de la receta.</li>
+    <li>Guarde. El sistema calcula costo unitario y precio sugerido con el margen objetivo.</li>
+    <li>Para borrar una receta use <strong>Eliminar</strong>; para limpiar todas, <strong>Eliminar todas</strong>.</li>
+  </ol></div>
+  <div class="nota"><strong>El producto nace sin existencia.</strong> Al terminar una orden de producción e indicar su <strong>número de lote</strong>, el producto pasa al inventario de terminados y al kardex con ese número.</div>
+  <h3>Costeo y CIF</h3>
+  <p>Ruta: <code>#/costos</code>. La tarifa por hora, el CIF manual, las horas del
+    mes, el margen objetivo y el prorrateo se configuran aquí.</p>
+  <table>
+    <thead><tr><th>Componente del CIF</th><th>Cómo entra</th></tr></thead>
+    <tbody>
+      <tr><td>CIF manual</td><td>Valor fijo mensual definido por la empresa.</td></tr>
+      <tr><td>Depreciación</td><td>Suma de la depreciación mensual de activos activos.</td></tr>
+      <tr><td>Gastos operativos</td><td>Gastos aprobados/pagados del mes × % de prorrateo.</td></tr>
+      <tr><td>Nómina indirecta</td><td>Costo total de la nómina × % de nómina indirecta.</td></tr>
+    </tbody>
+  </table>
+  <p>La nómina se cuenta una sola vez: los gastos generados por la nómina llevan
+    <code>origen: nomina</code> y se excluyen del pool de gastos. La mano de obra
+    directa ya está en la receta. El CIF prorrateado es <strong>gerencial</strong>;
+    el estado de resultados sigue usando gastos reales.</p>
+  <div class="figura"><img src="img/costos.jpg" alt="Costeo y prorrateo"><figcaption>Figura 5. Costeo: CIF con gastos y nómina prorrateados, tarifa por hora y margen.</figcaption></figure>
+  <div class="nota"><strong>Si el costo cambia, el precio sugerido cambia.</strong>
+    Revise el margen después de cada compra importante o de una nómina nueva.</div>
+</section>
+
+<!-- 12 -->
+<section class="capitulo" id="c12">
+  <div class="capitulo__numero">Sección 12</div>
+  <h2>Producción y calidad</h2>
+  <p>Ruta: <code>#/produccion</code>. Una orden de producción consume la receta,
+    descuenta insumos y genera producto terminado.</p>
+  <div class="pasos"><ol>
+    <li>Pulse <strong>Nueva orden</strong>, elija un producto con receta, la cantidad de lotes y el <strong>número de lote</strong>.</li>
+    <li>Revise el consumo y los costos calculados.</li>
+    <li>Marque <strong>Consumir los insumos y terminar ahora</strong> o déjela en proceso.</li>
+    <li>Al terminar, indique el número de lote; el sistema descuenta los insumos con su merma, calcula materiales + mano de obra + CIF + merma y suma el terminado con ese número.</li>
+  </ol></div>
+  <h3>Control de calidad</h3>
+  <p>En el detalle de una orden <strong>terminada</strong>, registre el resultado:
+    <strong>aprobado</strong>, <strong>observado</strong> o <strong>rechazado</strong>,
+    con notas y fecha. Un rechazo muestra un aviso antes del traslado; no borra
+    existencias por sí solo: si el lote no sirve, ajuste el terminado.</p>
+  <table>
+    <thead><tr><th>Resultado</th><th>Uso</th></tr></thead>
+    <tbody>
+      <tr><td>Aprobado</td><td>Lote conforme; puede trasladarse y venderse.</td></tr>
+      <tr><td>Observado</td><td>Requiere revisión o venta condicionada.</td></tr>
+      <tr><td>Rechazado</td><td>No debe venderse; ajuste el stock del terminado.</td></tr>
+    </tbody>
+  </table>
+  <figure class="figura"><img src="img/produccion.jpg" alt="Producción terminada"><figcaption>Figura 6. Orden terminada: consumo real, costo del lote y producto terminado.</figcaption></figure>
+</section>
+
+<!-- 13 -->
+<section class="capitulo" id="c13">
+  <div class="capitulo__numero">Sección 13</div>
+  <h2>Inventarios de producción y traslado</h2>
+  <p>Ruta: <code>#/inventarios</code>. Cuatro pestañas: materias primas, insumos,
+    etiquetas y productos terminados. Cada una muestra existencia, mínimo, costo
+    promedio y valor.</p>
+  <h3>Movimientos</h3>
+  <p>Use <strong>Entrada</strong>, <strong>Salida</strong> o <strong>Ajuste</strong>
+    con un motivo. No se permite salida sin existencia. El <strong>Kardex</strong>
+    muestra fecha, motivo, referencia, entrada, salida y saldo.</p>
+  <h3>Traslado a ventas</h3>
+  <div class="pasos"><ol>
+    <li>En Productos terminados, elija el producto y pulse <strong>Trasladar</strong>.</li>
+    <li>Indique la cantidad.</li>
+    <li>Confirme. Sale del almacén de producción, entra al inventario de mercancía y se registra en ambos kardex.</li>
+  </ol></div>
+  <div class="peligro"><strong>Solo lo trasladado se puede vender.</strong> Una orden
+    terminada que no se traslada no aparece en el inventario de ventas.</div>
+  <figure class="figura"><img src="img/recetas.jpg" alt="Recetas"><figcaption>Figura 7. Recetas: materiales, mano de obra, CIF, merma y costo unitario.</figcaption></figure>
+</section>
+
+<!-- 14 -->
+<section class="capitulo" id="c14">
+  <div class="capitulo__numero">Sección 14</div>
+  <h2>Ventas y pedidos</h2>
+  <p>Rutas: <code>#/ventas</code>, <code>#/órdenes</code> y <code>#/ventas/nueva</code>.
+    Una venta puede ser directa (pedido) o pasar por orden, aprobación, despacho
+    y entrega.</p>
+  <h3>Registro de pedido</h3>
+  <div class="pasos"><ol>
+    <li>En <strong>Ventas</strong>, complete <strong>1. Datos generales del pedido</strong>: cliente, condición, <strong>número de pedido automático</strong>, fecha del pedido, <strong>días de crédito (puede cambiarlos)</strong>, vencimiento, cuenta y <strong>depósito de salida</strong>.</li>
+    <li>En <strong>2. Detalle de ítems del pedido</strong> agregue las líneas (10 iniciales y <strong>Agregar línea</strong>); el precio sale de la tarifa y se puede ajustar; la columna Existencia muestra el stock del depósito.</li>
+    <li>Revise <strong>BI, IVA y TOTAL</strong> y pulse <strong>Registrar pedido</strong>. El stock se descuenta del depósito elegido.</li>
+    <li>Pulse <strong>Ver pedido</strong> para ver e imprimir el pedido con todos los datos del cliente (RIF, dirección, teléfono, email), el vendedor y la empresa.</li>
+  </ol></div>
+  <table>
+    <thead><tr><th>Condición</th><th>Qué ocurre</th></tr></thead>
+    <tbody>
+      <tr><td>Contado</td><td>Nace pagada, entra al banco y guarda la cuenta para una devolución.</td></tr>
+      <tr><td>Crédito</td><td>Queda vigente, con vencimiento y saldo en CxC. Se valida el límite del cliente.</td></tr>
+    </tbody>
+  </table>
+  <h3>Órdenes</h3>
+  <p>La orden nace en borrador, se aprueba, se despacha y se entrega. Al entregar
+    se genera el pedido. El despacho no cobra; la cobranza es un paso separado.
+    Una orden entregado no vuelve atrás.</p>
+  <div class="nota">Antes de registrar pedidos, confirme stock, tarifa y límite. El sistema
+    rechaza la venta sin existencia o si el cliente supera su límite.</div>
+</section>
+
+<!-- 15 -->
+<section class="capitulo" id="c15">
+  <div class="capitulo__numero">Sección 15</div>
+  <h2>Pedido electrónico, crédito y devoluciones</h2>
+  <h3>Pedido electrónico</h3>
+  <p>En el detalle de un pedido pulse <strong>Emitir pedido electrónico</strong>.
+    Se asigna un número <code>FE-PED-…</code>, se marca el pedido y se descarga un
+    PDF con emisor, cliente, líneas, IVA y total. Volver a pulsar no duplica el
+    número; solo vuelve a generar el PDF.</p>
+  <div class="peligro"><strong>No es un pedido fiscal certificada.</strong> Es un
+    PDF estructurado de control. No transmite a una autoridad fiscal ni usa firma
+    electrónica certificada.</div>
+  <h3>Crédito y cobranza</h3>
+  <p>El pedido a crédito queda en <code>#/cobranza</code>. Registre el abono,
+    verifíquelo y luego impacte el banco. Un abono mayor al saldo se rechaza.
+    Rechazar un pago no altera saldo ni banco.</p>
+  <h3>Devoluciones</h3>
+  <table>
+    <thead><tr><th>Tipo</th><th>Efecto</th></tr></thead>
+    <tbody>
+      <tr><td>Venta a crédito</td><td>Baja la cartera y repone stock.</td></tr>
+      <tr><td>Venta de contado</td><td>Reembolsa por la cuenta que cobró y repone stock.</td></tr>
+      <tr><td>Compra a crédito</td><td>Baja la CxP y saca mercancía o insumo.</td></tr>
+      <tr><td>Compra de contado</td><td>Reembolsa por la cuenta que pagó y saca mercancía o insumo.</td></tr>
+    </tbody>
+  </table>
+  <p>No se puede devolver más de lo comprado/vendido ni dejar stock negativo.</p>
+</section>
+
+<!-- 16 -->
+<section class="capitulo" id="c16">
+  <div class="capitulo__numero">Sección 16</div>
+  <h2>Caja y POS</h2>
+  <p>Ruta: <code>#/caja</code>. El POS es para venta de mostrador.</p>
+  <div class="pasos"><ol>
+    <li>Abra un turno con fondo inicial.</li>
+    <li>Cobre un ticket: producto, cantidad y forma de pago.</li>
+    <li>El sistema descuenta stock, registra la venta y suma al turno.</li>
+    <li>Al cerrar, cuente el efectivo; el sistema muestra esperado, contado y diferencia.</li>
+  </ol></div>
+  <p>No se vende sin turno abierto ni sin existencia. El cierre con diferencia
+    queda registrado para revisión. Si hay un error, no borre el turno: documente
+    la diferencia y corrijja con un movimiento autorizado.</p>
+</section>
+
+<!-- 17 -->
+<section class="capitulo" id="c17">
+  <div class="capitulo__numero">Sección 17</div>
+  <h2>Gastos</h2>
+  <p>Ruta: <code>#/gastos</code>. El gasto tiene registro, aprobación y pago; la
+    aprobación es una acción separada.</p>
+  <div class="pasos"><ol>
+    <li>Pulse <strong>Registrar gasto</strong>: categoría, proveedor, monto, moneda y descripción.</li>
+    <li>Elija contado o crédito; si es contado, seleccione la cuenta.</li>
+    <li>Guarde. Queda por aprobar.</li>
+    <li>Un administrador pulsa <strong>Aprobar</strong>.</li>
+    <li>Pulse <strong>Pagar</strong> para sacarlo del banco y cerrar la CxP.</li>
+  </ol></div>
+  <table>
+    <thead><tr><th>Situación</th><th>Efecto</th></tr></thead>
+    <tbody>
+      <tr><td>Aprobado a crédito</td><td>Entra a CxP; no baja el banco hasta pagar.</td></tr>
+      <tr><td>Aprobado de contado</td><td>Al pagar baja el banco; no genera CxP.</td></tr>
+      <tr><td>Por aprobar / rechazado</td><td>No afecta CxP ni banco.</td></tr>
+    </tbody>
+  </table>
+  <p>El presupuesto por categoría compara lo presupuestado con lo real. Los gastos
+    fijos son plantillas que generan un gasto por aprobar. Los gastos de nómina
+    llevan <code>origen: nomina</code> y se excluyen del pool de gastos del CIF.</p>
+</section>
+
+<!-- 18 -->
+<section class="capitulo" id="c18">
+  <div class="capitulo__numero">Sección 18</div>
+  <h2>Nómina y tiempos</h2>
+  <h3>Tiempos</h3>
+  <p>Ruta: <code>#/tiempos</code>. Registre horas normales, extra, nocturnas y días
+    feriados por empleado y mes. Las horas extra, nocturnas y feriados alimentan el
+    recibo; las normales quedan para control.</p>
+  <h3>Nómina</h3>
+  <p>Ruta: <code>#/nomina</code>. Configure sueldo mínimo, bono de alimentación,
+    días y factores legales, y las tasas de IVSS, RPE, FAOV e INCES. Luego cree
+    empleados con salario, fecha de ingreso, bonos y comisiones.</p>
+  <div class="pasos"><ol>
+    <li>Registre los tiempos del mes.</li>
+    <li>Pulse <strong>Generar nómina</strong>.</li>
+    <li>Revise los recibos: asignaciones, deducciones, aportes patronales, prestaciones y neto.</li>
+    <li>El sistema paga, registra los gastos y no permite generar dos veces el mismo mes.</li>
+  </ol></div>
+  <div class="nota">La nómina se calcula una vez por mes. Si necesita corregir,
+    revise los parámetros o el tiempo antes de generar; después, use el ajuste
+    correspondiente y documente el cambio.</div>
+</section>
+
+<!-- 19 -->
+<section class="capitulo" id="c19">
+  <div class="capitulo__numero">Sección 19</div>
+  <h2>Finanzas y cartera</h2>
+  <p>Ruta: <code>#/finanzas</code>. Reúne flujo de caja de seis meses, estado de
+    resultados, tesorería, cuentas por cobrar, cuentas por pagar e IVA.</p>
+  <table>
+    <thead><tr><th>Vista</th><th>Uso</th></tr></thead>
+    <tbody>
+      <tr><td>Flujo de caja</td><td>Entradas y salidas por mes, saldo y proyección.</td></tr>
+      <tr><td>Estado de resultados</td><td>Ventas, costo, utilidad bruta, gastos y utilidad neta.</td></tr>
+      <tr><td>Tesorería</td><td>Saldo por cuenta y movimientos.</td></tr>
+      <tr><td>CxC</td><td>Pedidos abiertos y vencimientos.</td></tr>
+      <tr><td>CxP</td><td>Compras recibidas y gastos aprobados a crédito.</td></tr>
+      <tr><td>IVA</td><td>IVA trasladado, crédito fiscal y a pagar.</td></tr>
+    </tbody>
+  </table>
+  <h3>Cuentas por pagar</h3>
+  <p>La CxP suma las compras recibidas pendientes y los gastos aprobados a crédito.
+    Un pago parcial baja el saldo y el banco. El vencimiento sale del plazo del
+    proveedor o de la fecha indicada en el gasto.</p>
+  <h3>Cuentas por cobrar</h3>
+  <p>La CxC suma los pedidos a crédito. Un abono se registra en cobranza, se
+    verifica y luego afecta el banco. Los vencimientos se agrupan en cinco tramos
+    para priorizar la cobranza.</p>
+</section>
+
+<!-- 20 -->
+<section class="capitulo" id="c20">
+  <div class="capitulo__numero">Sección 20</div>
+  <h2>Conciliación bancaria</h2>
+  <p>Ruta: <code>#/conciliacion</code>. Compare el saldo del libro con el extracto
+    del banco.</p>
+  <div class="pasos"><ol>
+    <li>Elija la cuenta.</li>
+    <li>Escriba el saldo del extracto.</li>
+    <li>Marque los movimientos que aparecen en el extracto.</li>
+    <li>Guarde. El sistema registra saldo de libros, saldo del extracto y diferencia.</li>
+  </ol></div>
+  <p>El historial muestra cada cierre y su diferencia. La conciliación no altera el
+    saldo del banco ni corrige movimientos: solo compara y deja evidencia. Si la
+    diferencia no es cero, revise movimientos no registrados, duplicados o cheques
+    en tránsito.</p>
+  <div class="nota">La conciliación es manual; no se conecta al banco. El saldo del
+    extracto lo transcribe el usuario.</div>
+</section>
+
+<!-- 21 -->
+<section class="capitulo" id="c21">
+  <div class="capitulo__numero">Sección 21</div>
+  <h2>Contabilidad gerencial</h2>
+  <p>Ruta: <code>#/contabilidad</code>. Tres pestañas: Asientos, Balance general y
+    Resultados. El libro se deriva de los documentos; no se edita a mano.</p>
+  <table>
+    <thead><tr><th>Pestaña</th><th>Qué muestra</th></tr></thead>
+    <tbody>
+      <tr><td>Asientos</td><td>Doble partida de ventas, compras, gastos, nómina, producción, traslados, devoluciones, cobros y depreciación. Cada asiento cuadra débito = crédito.</td></tr>
+      <tr><td>Balance general</td><td>Activo, pasivo y patrimonio; capital y resultados separados. Activo = pasivo + patrimonio.</td></tr>
+      <tr><td>Resultados</td><td>Ventas, costo, utilidad bruta, gastos y utilidad neta; últimos seis meses.</td></tr>
+    </tbody>
+  </table>
+  <p>El balance usa valores operativos: caja, CxC, inventarios, activos netos, CxP
+    e IVA. El patrimonio se obtiene por diferencia. El libro de asientos incluye
+    una línea de apertura en <code>3101 Capital y resultados</code> para que el
+    balance de comprobación cuadre.</p>
+  <div class="peligro"><strong>Contabilidad gerencial, no certificada.</strong> No
+    sustituye libros fiscales, cierres auditados, asientos manuales ni
+    declaraciones. Úsela para decidir y para conversar con su contador.</div>
+  <div class="figura"><img src="img/contabilidad.jpg" alt="Balance general"><figcaption>Figura 8. Balance general: activo, pasivo y patrimonio con el indicador de cuadre.</figcaption></figure>
+</section>
+
+<!-- 22 -->
+<section class="capitulo" id="c22">
+  <div class="capitulo__numero">Sección 22</div>
+  <h2>Impuestos y libros</h2>
+  <p>Rutas: <code>#/libro-ventas</code>, <code>#/libro-compras</code> y
+    <code>#/libro-inventario</code>.</p>
+  <table>
+    <thead><tr><th>Libro</th><th>Contenido</th></tr></thead>
+    <tbody>
+      <tr><td>Ventas</td><td>Una línea por pedido: fecha, cliente, RIF, base, IVA y total.</td></tr>
+      <tr><td>Compras</td><td>Compras recibidas: proveedor, RIF, base, IVA crédito y total.</td></tr>
+      <tr><td>Inventario</td><td>Inicial + compras − ventas = final, por producto.</td></tr>
+    </tbody>
+  </table>
+  <p>El IVA del mes sale de ventas menos compras. Un producto exento no genera
+    impuesto. La tasa de IVA se configura en Ajustes y los documentos conservan la
+    tasa con la que nacieron.</p>
+  <div class="nota">Los libros son de control gerencial. Para declarar, valide
+    formatos y plazos con su contador y con la autoridad fiscal.</div>
+</section>
+
+<!-- 23 -->
+<section class="capitulo" id="c23">
+  <div class="capitulo__numero">Sección 23</div>
+  <h2>Reportes y relaciones</h2>
+  <p>Rutas: <code>#/reportes</code> y <code>#/relaciones</code>.</p>
+  <h3>Reportes</h3>
+  <ul>
+    <li>Ventas por producto, categoría, cliente y vendedor.</li>
+    <li>Exportación CSV, Excel y PDF.</li>
+    <li>Comparación con el mes anterior y margen por línea.</li>
+  </ul>
+  <h3>Relaciones</h3>
+  <ul>
+    <li>CxC y CxP por vencimiento en cinco tramos.</li>
+    <li>Gastos por categoría y presupuesto vs. real.</li>
+    <li>Pagos a proveedores.</li>
+    <li>Kardex de mercancía.</li>
+    <li>Clientes sin comprar en el periodo.</li>
+  </ul>
+  <p>Exporte antes de reuniones de dirección. Los CSV se abren en Excel; los PDF
+    conservan el formato de la pantalla.</p>
+</section>
+
+<!-- 24 -->
+<section class="capitulo" id="c24">
+  <div class="capitulo__numero">Sección 24</div>
+  <h2>Tareas y mensajes</h2>
+  <p>Rutas: <code>#/tareas</code> y <code>#/mensajes</code>.</p>
+  <p><strong>Tareas:</strong> calendario por usuario, prioridad, fecha, recordatorio
+    y responsable. Se pueden crear, editar y completar. Son el lugar para el
+    seguimiento diario: cobros, compras pendientes, conteos y cierres.</p>
+  <p><strong>Mensajes:</strong> bandeja interna entre usuarios, contador de no
+    leídos y conversación. No sustituye el correo formal; sirve para coordinación
+    operativa.</p>
+</section>
+
+<!-- 25 -->
+<section class="capitulo" id="c25">
+  <div class="capitulo__numero">Sección 25</div>
+  <h2>Módulos y suscripción</h2>
+  <h3>Catálogo</h3>
+  <table>
+    <thead><tr><th>Grupo</th><th>Módulos y precio de referencia USD/mes</th></tr></thead>
+    <tbody>
+      <tr><td>Base</td><td>Panel, Módulos, Suscripción, Ajustes · sin costo</td></tr>
+      <tr><td>Comercial</td><td>Ventas 9 · Órdenes 9 · Clientes 4 · Vendedores 4 · Cobranza 5</td></tr>
+      <tr><td>Almacén</td><td>Inventario 5 · Compras 7 · Proveedores 3 · Flota 6</td></tr>
+      <tr><td>Costos</td><td>Costos y activos 9</td></tr>
+      <tr><td>Finanzas</td><td>Caja/POS 5 · Devoluciones 3 · Finanzas 6 · Gastos 5</td></tr>
+      <tr><td>Impuestos</td><td>Libros 6</td></tr>
+      <tr><td>Análisis</td><td>Reportes 5 · Relaciones 4</td></tr>
+      <tr><td>Personal</td><td>Nómina 8</td></tr>
+      <tr><td>Sistema</td><td>Carga masiva 4 · Tareas 3 · Mensajes 3</td></tr>
+    </tbody>
+  </table>
+  <p>Los precios son referencia de la versión; la licencia final se calcula en la
+    pantalla de Suscripción. Los módulos base no se apagan. Las dependencias
+    impiden apagar un módulo que otro necesita.</p>
+  <h3>Pagos</h3>
+  <p>Con el backend, el pago se crea en Stripe o MercadoPago y se confirma por
+    webhook firmado. Sin backend, use transferencia y verificación, o modo de
+    prueba. La suscripción tiene vigencia; al vencer, el sistema muestra los planes
+    y los datos siguen guardados.</p>
+  <div class="nota">En modo de prueba no se cobra dinero real. No use datos de
+    tarjeta reales en la demo.</div>
+</section>
+
+<!-- 26 -->
+<section class="capitulo" id="c26">
+  <div class="capitulo__numero">Sección 26</div>
+  <h2>Ajustes, respaldo y seguridad</h2>
+  <h3>Ajustes</h3>
+  <p>Ruta: <code>#/ajustes</code>. Configure empresa, RIF, ciudad, dirección, teléfono, tasa del día,
+    IVA, fuentes de tasa, tema, roles y bitácora.</p>
+  <h3>Respaldo</h3>
+  <div class="pasos"><ol>
+    <li>Pulse <strong>Descargar respaldo</strong>. Se genera un JSON con todo el estado.</li>
+    <li>Guárdelo fuera del navegador, con fecha y nombre de la empresa.</li>
+    <li>Para restaurar, pulse <strong>Importar respaldo</strong> y elija el JSON.</li>
+    <li>Confirme. El estado anterior se reemplaza.</li>
+  </ol></div>
+  <div class="peligro"><strong>El respaldo es la única copia externa.</strong> Si
+    limpia los datos del navegador, cambia de equipo o usa modo incógnito sin
+    exportar, no hay recuperación. Respalde al cierre de cada semana y antes de
+    importar datos masivos.</div>
+  <h3>Seguridad</h3>
+  <ul>
+    <li>Use una cuenta por persona y no comparta la clave.</li>
+    <li>El rol es una barrera de interfaz, no cifrado: quien tenga el archivo y el navegador puede ver los datos locales.</li>
+    <li>Bloquee el equipo cuando se ausente.</li>
+    <li>No abra respaldos de origen desconocido.</li>
+    <li>Revise la bitácora si un importe no cuadra.</li>
+  </ul>
+</section>
+
+<!-- 27 -->
+<section class="capitulo" id="c27">
+  <div class="capitulo__numero">Sección 27</div>
+  <h2>Demo y video</h2>
+  <p>La demo sirve para probar el flujo completo sin cargar datos reales.</p>
+  <div class="pasos"><ol>
+    <li>Ejecute <code>costear\abrir-demo.cmd</code>.</li>
+    <li>Pulse <strong>Abrir demo</strong>; entra como administrador.</li>
+    <li>Siga el checklist de 64 puntos o la guía de 24 comprobaciones.</li>
+    <li>Genere la nómina: es la primera acción interactiva y actualiza CIF y contabilidad.</li>
+    <li>Pulse <strong>Reiniciar datos</strong> para volver al estado inicial.</li>
+  </ol></div>
+  <p>Credenciales: <code>demo@costear.test</code> / <code>demo1234</code>. Video:
+    <code>demo/ver-video.html</code>; guía: <code>demo/GUIA-DEMO.md</code>.</p>
+  <div class="nota">La demo vive en el <code>localStorage</code> del navegador y no
+    toca los datos de la empresa. No use información real en la demo.</div>
+</section>
+
+<!-- 28 -->
+<section class="capitulo" id="c28">
+  <div class="capitulo__numero">Sección 28</div>
+  <h2>Preguntas frecuentes</h2>
+  <h3>No veo un módulo en el menú</h3>
+  <p>Revise <code>#/modulos</code>: puede estar apagado, faltar una dependencia o
+    la licencia no incluirlo. En la edición Basic, Costos, Nómina, Flota y
+    Vendedores no existen.</p>
+  <h3>No puedo aprobar un gasto</h3>
+  <p>Solo el rol Administrador aprueba. Administración registra y paga; no aprueba.</p>
+  <h3>El sistema no me deja vender a crédito</h3>
+  <p>El cliente superó su límite. Cobre, amplíe el límite con criterio o cambie la
+    venta a contado.</p>
+  <h3>No puedo emitir un pedido</h3>
+  <p>Verifique stock, estado dla orden y rol. Una orden debe estar entregado para
+    generar pedidos; un vendedor no pedido.</p>
+  <h3>El stock no cuadra</h3>
+  <p>Revise el kardex: apertura, compras, ventas, devoluciones y ajustes. No hay
+    stock negativo; si falta, registre un ajuste con motivo.</p>
+  <h3>Perdí los datos</h3>
+  <p>El estado vive en el navegador. Si limpió datos, cambió de equipo o usó modo
+    incógnito, restaure el último respaldo JSON. Sin respaldo no hay recuperación.</p>
+  <h3>La tasa está vencida</h3>
+  <p>Actualícela en Ajustes o con la consulta remota. Los documentos anteriores
+    conservan su tasa; no se reescriben.</p>
+  <h3>El PDF no descarga</h3>
+  <p>Permita descargas y ventanas emergentes para el archivo. Si el navegador
+    bloquea, abra el HTML en Chrome o Edge y reintente.</p>
+  <h3>La pedido electrónico no es fiscal</h3>
+  <p>Correcto: es un PDF de control con número <code>FE-…</code>. Para un pedido
+    fiscal necesita un proveedor certificado y firma electrónica.</p>
+  <h3>¿Puedo trabajar en red o varios usuarios?</h3>
+  <p>El archivo único guarda en el navegador; no es multiusuario concurrente. Para
+    login real y varias sesiones use el backend de <code>src/</code>, que cubre
+    siete módulos, no todo el HTML.</p>
+</section>
+
+<!-- 29 -->
+<section class="capitulo" id="c29">
+  <div class="capitulo__numero">Sección 29</div>
+  <h2>Límites y buenas prácticas</h2>
+  <table>
+    <thead><tr><th>Límite</th><th>Qué significa</th></tr></thead>
+    <tbody>
+      <tr><td>Contabilidad gerencial</td><td>Asientos y balance para decidir; no es libro certificado.</td></tr>
+      <tr><td>Pedido electrónico</td><td>PDF de control; no transmite a autoridad fiscal.</td></tr>
+      <tr><td>Calidad</td><td>Registra el resultado; no bloquea por sí sola el traslado.</td></tr>
+      <tr><td>Conciliación</td><td>Manual; no se conecta al banco.</td></tr>
+      <tr><td>Sin lotes/vencimientos</td><td>No hay trazabilidad por lote ni recall.</td></tr>
+      <tr><td>Sin MRP</td><td>No sugiere compras, capacidad ni programa la planta.</td></tr>
+      <tr><td>Un solo navegador</td><td>No hay concurrencia multiusuario en el HTML.</td></tr>
+      <tr><td>Backend parcial</td><td><code>src/</code> no expone costos, producción ni contabilidad.</td></tr>
+    </tbody>
+  </table>
+  <h3>Buenas prácticas</h3>
+  <ul>
+    <li>Respalde al cierre de cada semana y antes de una carga masiva.</li>
+    <li>No cambie la tasa para “cuadrar” un documento: la tasa es histórica.</li>
+    <li>Aprobación de gastos separada del registro.</li>
+    <li>Revise el kardex y la conciliación antes de cerrar el mes.</li>
+    <li>Documente ajustes y devoluciones con motivo.</li>
+    <li>Pruebe primero en la demo.</li>
+  </ul>
+</section>
+
+<!-- 30 -->
+<section class="capitulo" id="c30">
+  <div class="capitulo__numero">Sección 30</div>
+  <h2>Glosario y rutas</h2>
+  <h3>Glosario</h3>
+  <table>
+    <thead><tr><th>Término</th><th>Definición</th></tr></thead>
+    <tbody>
+      <tr><td>CIF</td><td>Costos indirectos de fabricación: gastos, depreciación y nómina indirecta prorrateados.</td></tr>
+      <tr><td>CxC / CxP</td><td>Cuentas por cobrar a clientes / por pagar a proveedores.</td></tr>
+      <tr><td>Kardex</td><td>Historial de entradas, salidas y saldo de un inventario.</td></tr>
+      <tr><td>Prorrateo</td><td>Reparto gerencial de gastos y nómina al costo por hora.</td></tr>
+      <tr><td>Merma</td><td>Pérdida de material durante producción; se suma al costo.</td></tr>
+      <tr><td>FE</td><td>Pedido electrónico de control, con número y PDF.</td></tr>
+      <tr><td>POS</td><td>Punto de venta de mostrador con turno y arqueo.</td></tr>
+      <tr><td>OC</td><td>Orden de compra a proveedor.</td></tr>
+    </tbody>
+  </table>
+  <h3>Rutas rápidas</h3>
+  <table class="ruta-tabla">
+    <thead><tr><th>Pantalla</th><th>Ruta</th></tr></thead>
+    <tbody>
+      <tr><td>Panel</td><td><code>#/</code></td></tr>
+      <tr><td>Clientes / Ventas / Órdenes</td><td><code>#/clientes</code> · <code>#/ventas</code> · <code>#/órdenes</code></td></tr>
+      <tr><td>Inventario / Compras / Requisiciones</td><td><code>#/inventario</code> · <code>#/compras</code> · <code>#/requisiciones</code></td></tr>
+      <tr><td>Costeo / Insumos / Recetas</td><td><code>#/costos</code> · <code>#/insumos</code> · <code>#/recetas</code></td></tr>
+      <tr><td>Producción / Inventarios / Activos</td><td><code>#/produccion</code> · <code>#/inventarios</code> · <code>#/activos</code></td></tr>
+      <tr><td>Caja / Devoluciones / Gastos</td><td><code>#/caja</code> · <code>#/devoluciones</code> · <code>#/gastos</code></td></tr>
+      <tr><td>Nómina / Tiempos</td><td><code>#/nomina</code> · <code>#/tiempos</code></td></tr>
+      <tr><td>Finanzas / Contabilidad / Conciliación</td><td><code>#/finanzas</code> · <code>#/contabilidad</code> · <code>#/conciliacion</code></td></tr>
+      <tr><td>Libros / Reportes / Relaciones</td><td><code>#/libro-ventas</code> · <code>#/reportes</code> · <code>#/relaciones</code></td></tr>
+      <tr><td>Módulos / Suscripción / Ajustes</td><td><code>#/modulos</code> · <code>#/suscripcion</code> · <code>#/ajustes</code></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- 31 -->
+<section class="capitulo" id="c31">
+  <div class="capitulo__numero">Sección 31</div>
+  <h2>Checklist de puesta en marcha</h2>
+  <p>Use esta lista la primera vez que instale Costear en una empresa.</p>
+  <table>
+    <thead><tr><th>#</th><th>Tarea</th><th>Listo</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Crear la cuenta de administrador y registrar la empresa (nombre, RIF, ciudad).</td><td>☐</td></tr>
+      <tr><td>2</td><td>Configurar tasa, IVA, moneda y fuentes.</td><td>☐</td></tr>
+      <tr><td>3</td><td>Activar los módulos de la licencia y revisar dependencias.</td><td>☐</td></tr>
+      <tr><td>4</td><td>Cargar clientes con tarifa, crédito y límite.</td><td>☐</td></tr>
+      <tr><td>5</td><td>Cargar proveedores con plazo.</td><td>☐</td></tr>
+      <tr><td>6</td><td>Cargar productos con costo, precios, mínimo y stock inicial.</td><td>☐</td></tr>
+      <tr><td>7</td><td>Definir unidades, insumos y recetas si usa producción.</td><td>☐</td></tr>
+      <tr><td>8</td><td>Configurar costeo: tarifa, CIF, horas, margen y prorrateo.</td><td>☐</td></tr>
+      <tr><td>9</td><td>Registrar activos fijos y verificar depreciación.</td><td>☐</td></tr>
+      <tr><td>10</td><td>Crear cuentas de banco/caja y saldos iniciales.</td><td>☐</td></tr>
+      <tr><td>11</td><td>Configurar nómina: parámetros y empleados.</td><td>☐</td></tr>
+      <tr><td>12</td><td>Hacer una compra de prueba, recibirla y pagarla.</td><td>☐</td></tr>
+      <tr><td>13</td><td>Hacer una venta de contado y una a crédito.</td><td>☐</td></tr>
+      <tr><td>14</td><td>Probar una devolución de venta y una de compra.</td><td>☐</td></tr>
+      <tr><td>15</td><td>Generar la nómina del mes y revisar el CIF.</td><td>☐</td></tr>
+      <tr><td>16</td><td>Conciliar una cuenta y revisar la diferencia.</td><td>☐</td></tr>
+      <tr><td>17</td><td>Revisar asientos, balance y resultados.</td><td>☐</td></tr>
+      <tr><td>18</td><td>Exportar reportes y libros del mes.</td><td>☐</td></tr>
+      <tr><td>19</td><td>Descargar el respaldo JSON y guardarlo fuera del equipo.</td><td>☐</td></tr>
+      <tr><td>20</td><td>Capacitar a los usuarios por rol y acordar el cierre semanal.</td><td>☐</td></tr>
+    </tbody>
+  </table>
+  <div class="nota"><strong>Consejo:</strong> haga la puesta en marcha en la demo
+    primero. Cuando el flujo esté claro, repita la carga en la empresa real y
+    respalde antes de importar.</div>
+  <div class="firma">Costear · Manual de uso 1.0 · Alejandro Carnevali · © 2026 ·
+    Todos los derechos reservados. Documento generado el 28/11/2026.</div>
+</section>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,99 @@
+// ------------------------------------------------------------ costos y recetas
+
+prueba('costos: el módulo arranca genérico y vacío', () => {
+  T.setRol('admin');
+  igual(T.estado.insumos.length, 0, 'sin insumos de fábrica');
+  igual(T.estado.recetas.length, 0, 'sin recetas de fábrica');
+
+  const r = T.resumenCostos();
+  igual(r.insumos, 0, 'cuenta insumos');
+  igual(r.productosConReceta, 0, 'ningún producto costeado');
+
+  const html = Vistas.costos();
+  afirmar(html.includes('Usted define los insumos y las recetas'), 'texto genérico');
+  afirmar(html.includes('Sin insumos todavía'), 'estado vacío claro');
+});
+
+prueba('costos: crear insumo con validaciones', () => {
+  T.setRol('admin');
+  afirmar(!T.crearInsumo({ nombre: '  ', costo: 1 }).ok, 'sin nombre se rechaza');
+  afirmar(!T.crearInsumo({ nombre: 'X', costo: -5 }).ok, 'costo negativo se rechaza');
+  afirmar(!T.crearInsumo({ nombre: 'X', costo: 1, stock: -3 }).ok, 'stock negativo se rechaza');
+
+  const a = T.crearInsumo({ nombre: 'Insumo A', categoria: 'Material', unidad: 'unidad', costo: 2, stock: 10, minimo: 2 });
+  afirmar(a.ok, 'crea A: ' + a.error);
+  const b = T.crearInsumo({ nombre: 'Insumo B', categoria: 'Mano de obra', unidad: 'hora', costo: 5, stock: 0 });
+  afirmar(b.ok, 'crea B: ' + b.error);
+
+  igual(T.insumoDe(a.id).costo_cents, 200, 'costo en centavos');
+  igual(T.insumoDe(b.id).unidad, 'hora', 'unidad libre');
+
+  afirmar(!T.crearInsumo({ nombre: 'Repetido', codigo: T.insumoDe(a.id).codigo, costo: 1 }).ok, 'código repetido se rechaza');
+});
+
+prueba('costos: la receta calcula el costo', () => {
+  T.setRol('admin');
+  const a = T.estado.insumos.filter((i) => i.nombre === 'Insumo A')[0];
+  const b = T.estado.insumos.filter((i) => i.nombre === 'Insumo B')[0];
+  const producto = T.estado.productos[0];
+  T.setProductoReceta(producto.id);
+
+  afirmar(!T.agregarInsumoReceta({ producto_id: producto.id, insumo_id: a.id, cantidad: 0 }).ok, 'cantidad cero se rechaza');
+  afirmar(!T.agregarInsumoReceta({ producto_id: producto.id, insumo_id: 9999, cantidad: 1 }).ok, 'insumo inexistente se rechaza');
+
+  afirmar(T.agregarInsumoReceta({ producto_id: producto.id, insumo_id: a.id, cantidad: 3 }).ok, 'agrega A');
+  afirmar(T.agregarInsumoReceta({ producto_id: producto.id, insumo_id: b.id, cantidad: 2 }).ok, 'agrega B');
+  afirmar(!T.agregarInsumoReceta({ producto_id: producto.id, insumo_id: a.id, cantidad: 1 }).ok, 'no repite insumo');
+
+  // 3 × 2,00 = 6,00 + 2 × 5,00 = 10,00 → 16,00
+  igual(T.costoReceta(producto.id), 1600, 'costo de la receta');
+  igual(T.recetaDe(producto.id).length, 2, 'dos líneas');
+
+  const linea = T.recetaDe(producto.id)[0];
+  afirmar(T.quitarInsumoReceta(linea.id).ok, 'quita la línea');
+  igual(T.recetaDe(producto.id).length, 1, 'queda una');
+});
+
+prueba('costos: aplicar el costo al producto', () => {
+  T.setRol('admin');
+  const producto = T.estado.productos[0];
+  const antes = producto.costo_cents;
+
+  T.setProductoReceta(producto.id);
+  const r = T.aplicarCostoReceta(producto.id);
+  afirmar(r.ok, 'aplica: ' + r.error);
+  igual(T.estado.productos[0].costo_cents, T.costoReceta(producto.id), 'el costo del producto cambia');
+  afirmar(T.estado.productos[0].costo_cents !== antes, 'no queda igual');
+
+  const sinReceta = T.estado.productos.filter((p) => T.recetaDe(p.id).length === 0)[0];
+  afirmar(!T.aplicarCostoReceta(sinReceta.id).ok, 'sin receta se rechaza');
+});
+
+prueba('costos: la pantalla muestra las tres pestañas', () => {
+  T.setRol('admin');
+  T.setTabCostos('insumos');
+  const insumos = Vistas.costos();
+  afirmar(insumos.includes('Costos y recetas'), 'título');
+  afirmar(insumos.includes('data-form="insumo"'), 'formulario de insumo');
+  afirmar(insumos.includes('data-accion="costos-tab"'), 'pestañas');
+
+  T.setTabCostos('recetas');
+  const recetas = Vistas.costos();
+  afirmar(recetas.includes('Estructura de costos'), 'estructura');
+  afirmar(recetas.includes('data-form="receta"'), 'alta de insumo en receta');
+  afirmar(recetas.includes('Costo por receta'), 'totales');
+
+  T.setTabCostos('analisis');
+  const analisis = Vistas.costos();
+  afirmar(analisis.includes('Análisis de márgenes'), 'análisis');
+  afirmar(!analisis.includes('undefined') && !analisis.includes('NaN'), 'sin datos sin resolver');
+  T.setTabCostos('insumos');
+});
+
+prueba('costos: permisos', () => {
+  T.setRol('vendedor');
+  afirmar(!T.crearInsumo({ nombre: 'X', costo: 1 }).ok, 'el vendedor no crea insumos');
+  afirmar(!T.aplicarCostoReceta(T.estado.productos[0].id).ok, 'ni aplica costos');
+  T.setRol('admin');
+});
+
