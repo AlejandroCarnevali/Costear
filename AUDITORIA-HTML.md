@@ -1,10 +1,13 @@
 # CÃ³mo auditar `costear.html`
 
-Un solo archivo, sin servidor, sin instalaciÃ³n y sin conexiÃ³n a internet.
-Ãbralo con doble clic (o con `abrir-costear.cmd`) y ya estÃ¡ funcionando.
+Un solo archivo, sin servidor obligatorio y sin instalación. Funciona sin conexión
+con localStorage; el modo opcional «Empresa en línea» necesita el backend `/api/nube`
+desplegado en Vercel. Ábralo con doble clic (o con `abrir-costear.cmd`) y ya está funcionando.
 
 - **Archivos:** `index.html` (landing, 15 KB) y `costear.html` (sistema, 617 KB, ~11.8k lÃ­neas)
-- **Dependencias:** ninguna. Cero `<script src>`, cero `<link href>`, cero `fetch`
+- **Dependencias:** el HTML no carga `<script src>` ni `<link href>`. Las salidas de red
+  son las tasas, la pasarela de pagos, Telegram y, si se usa, la API `/api/nube` del
+  modo «Empresa en línea»
 - **Datos:** semilla incluida en el archivo; los cambios se guardan en el
   `localStorage` de ese navegador
 - **Respaldo:** exportaciÃ³n e importaciÃ³n completa en JSON desde Ajustes
@@ -214,7 +217,7 @@ Resultado esperado: **253/253 en verde**.
 
 | Bloque | QuÃ© comprueba |
 |---|---|
-| Estructura | documento completo, autocontenido; la Ãºnica salida a la red es la consulta de tasas |
+| Estructura | documento completo, autocontenido; salidas de red explícitas para tasas, pagos, Telegram y `/api/nube` |
 | Semilla | 20 productos, 18 clientes, 4 vendedores, 8 proveedores, gastos, compras |
 | Dominio | montos, conversiÃ³n reversible, antigÃ¼edad en 5 tramos |
 | Pedidos | ciclo completo, stock exacto, factura al entregar, bloqueos |

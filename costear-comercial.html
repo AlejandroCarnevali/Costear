@@ -3389,6 +3389,13 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
     try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch (e) { return null; }
   })();
 
+  // Modo empresa en linea. La informacion activa (codigo, token, version y
+  // correo) vive aparte del estado. El codigo se conserva al cerrar sesion para
+  // que el usuario pueda volver a entrar sin publicar una empresa nueva.
+  const NUBE_CLAVE = 'costear.nube.v1';
+  const NUBE_CODIGO_CLAVE = 'costear.nube.codigo.v1';
+  let nube = null;
+
   // ---------------------------------------------------------- cuenta del autor
   //
   // El propietario del producto no se cobra a sí mismo. Su cuenta conserva el
@@ -3424,8 +3431,12 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
   }
 
   function guardar(s) {
-    if (!almacen) return false;
-    try { almacen.setItem(CLAVE, JSON.stringify(s)); return true; } catch (e) { return false; }
+    let guardado = false;
+    if (almacen) {
+      try { almacen.setItem(CLAVE, JSON.stringify(s)); guardado = true; } catch (e) { guardado = false; }
+    }
+    if (nube && !nube.aplicando && typeof nubeProgramar === 'function') nubeProgramar(s);
+    return guardado;
   }
 
   function cargar() {
@@ -22364,6 +22375,51 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
     if (!btn) return;
     const accion = btn.getAttribute('data-accion');
 
+    if (accion === 'nube-publicar') {
+      if (!nubePuedeAdministrar()) { toast('Solo el administrador puede publicar la empresa.', 'error'); return; }
+      btn.disabled = true;
+      nubePublicar().then(function (r) {
+        btn.disabled = false;
+        if (r.ok) toast('Empresa publicada. Código: ' + r.codigo, 'ok');
+        else toast(r.error || 'No se pudo publicar la empresa.', 'error');
+        render();
+      });
+      return;
+    }
+
+    if (accion === 'nube-copiar') {
+      const codigo = btn.getAttribute('data-codigo') || (nube && nube.codigo) || nubeCodigoGuardado();
+      if (!codigo) { toast('No hay código de empresa para copiar.', 'error'); return; }
+      if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(codigo).then(function () {
+          toast('Código copiado: ' + codigo, 'ok');
+        }, function () {
+          toast('Copie manualmente el código: ' + codigo, 'ok');
+        });
+      } else {
+        toast('Copie manualmente el código: ' + codigo, 'ok');
+      }
+      return;
+    }
+
+    if (accion === 'nube-sincronizar') {
+      if (!nube) { toast('No hay una sesión en línea activa.', 'error'); return; }
+      if (nube.conflicto) { toast('Hay un conflicto pendiente. Recargue la página para actualizar.', 'error'); return; }
+      toast('Sincronizando cambios...', 'ok');
+      nubeEnviar();
+      return;
+    }
+
+    if (accion === 'nube-reconectar') {
+      const codigo = nubeCodigoGuardado();
+      salirSistema();
+      if (typeof location !== 'undefined') {
+        location.hash = '#/entrar?empleado=1' + (codigo ? '&empresa=' + encodeURIComponent(codigo) : '');
+      }
+      render();
+      return;
+    }
+
     if (accion === 'lateral') {
       const oculto = document.body.classList.toggle('lateral-oculto');
       btn.innerHTML = ico(oculto ? 'flechaDer' : 'flechaIzq');
@@ -23760,6 +23816,16 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
     // El botón que envía no forma parte de los campos: se lee aparte.
     const boton = e.submitter || null;
     if (boton && boton.name) datos[boton.name] = boton.value;
+
+    if (tipo === 'nube-entrar') {
+      nubeEntrar(datos).then(function (r) {
+        if (!r.ok) { toast(r.error || 'No se pudo entrar en línea', 'error'); return; }
+        toast('Bienvenido a la empresa en línea', 'ok');
+        if (typeof location !== 'undefined') location.hash = rutaTrasAcceso();
+        render();
+      });
+      return;
+    }
 
     if (tipo === 'producto-proveedor') {
       const ra = asignarProveedorProducto(Number(datos.producto_id), Number(datos.proveedor_id));
@@ -25239,10 +25305,343 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
   }
 
   function salirSistema() {
+    if (nube) nubeDesconectar();
     if (estado.sesion) registrar('sesion.cerrada', 'cuenta', estado.sesion.cuenta_id, 'Cierre de sesión');
     estado.sesion = null;
     guardar(estado);
     return exito({});
+  }
+
+  // ---------------------------------------------------------- empresa en línea
+
+  function nubeNormalizarCodigo(valor) {
+    return String(valor || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+  }
+
+  function nubeEmail(valor) {
+    return String(valor || '').trim().toLowerCase();
+  }
+
+  function nubeSanitizar(s) {
+    const copia = JSON.parse(JSON.stringify(s || {}));
+    delete copia.sesion;
+    delete copia.rol;
+    delete copia.portal_sesion;
+    return copia;
+  }
+
+  function nubeApi(cuerpo, token) {
+    if (typeof fetch !== 'function') {
+      return Promise.reject(new Error('El modo en línea no está disponible en este navegador.'));
+    }
+    const cabeceras = { 'Content-Type': 'application/json' };
+    if (token) cabeceras.Authorization = 'Bearer ' + token;
+    return fetch('/api/nube', {
+      method: 'POST',
+      headers: cabeceras,
+      body: JSON.stringify(cuerpo),
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (datos) {
+        if (!res.ok) {
+          const err = new Error((datos && datos.error) || ('No se pudo completar la operación (' + res.status + ').'));
+          err.status = res.status;
+          err.datos = datos;
+          throw err;
+        }
+        return datos;
+      });
+    });
+  }
+
+  function nubeLeerInfoLocal() {
+    if (!almacen) return null;
+    try {
+      const crudo = almacen.getItem(NUBE_CLAVE);
+      if (!crudo) return null;
+      const info = JSON.parse(crudo);
+      if (!info || !info.codigo || !info.token) return null;
+      return info;
+    } catch (e) { return null; }
+  }
+
+  function nubeGuardarInfoLocal(info) {
+    if (!almacen || !info) return;
+    try {
+      almacen.setItem(NUBE_CLAVE, JSON.stringify({
+        codigo: info.codigo, token: info.token, version: info.version, email: info.email,
+      }));
+    } catch (e) { /* el navegador no permite guardar; la sesión sigue en memoria */ }
+  }
+
+  function nubeLimpiarInfoLocal() {
+    if (!almacen) return;
+    try { almacen.removeItem(NUBE_CLAVE); } catch (e) { /* nada que limpiar */ }
+  }
+
+  function nubeCodigoGuardado() {
+    if (!almacen) return '';
+    try { return nubeNormalizarCodigo(almacen.getItem(NUBE_CODIGO_CLAVE) || ''); } catch (e) { return ''; }
+  }
+
+  function nubeGuardarCodigo(codigo) {
+    const valor = nubeNormalizarCodigo(codigo);
+    if (!almacen || !valor) return;
+    try { almacen.setItem(NUBE_CODIGO_CLAVE, valor); } catch (e) { /* sin almacenamiento */ }
+  }
+
+  function nubePersistir() {
+    if (nube) nubeGuardarInfoLocal(nube);
+  }
+
+  function nubeActivar(info) {
+    nube = {
+      codigo: nubeNormalizarCodigo(info.codigo),
+      token: String(info.token || ''),
+      version: Number(info.version) || 1,
+      email: nubeEmail(info.email),
+      estado: 'sincronizado',
+      aplicando: false,
+      enviando: false,
+      sucio: false,
+      conflicto: false,
+      timer: null,
+      reintento: null,
+    };
+    nubeGuardarInfoLocal(nube);
+    nubeGuardarCodigo(nube.codigo);
+  }
+
+  function nubeDesconectar() {
+    if (!nube) return;
+    const actual = nube;
+    if (actual.codigo) nubeGuardarCodigo(actual.codigo);
+    nube = null;
+    nubeLimpiarInfoLocal();
+    if (typeof clearTimeout === 'function') {
+      if (actual.timer) clearTimeout(actual.timer);
+      if (actual.reintento) clearTimeout(actual.reintento);
+    }
+  }
+
+  function nubePuedeAdministrar() {
+    return esMasterActual() || estado.rol === 'admin';
+  }
+
+  function nubeAplicarEstadoRemoto(remoto) {
+    const copia = JSON.parse(JSON.stringify(remoto || {}));
+    delete copia.sesion;
+    delete copia.rol;
+    delete copia.portal_sesion;
+    const portal = estado.portal_sesion;
+    const sesionAnterior = estado.sesion;
+    let cuenta = null;
+    if (sesionAnterior) {
+      cuenta = (copia.accesos || []).filter(function (c) {
+        return c.id === sesionAnterior.cuenta_id;
+      })[0] || null;
+      if (cuenta && (cuenta.activo === 0 || cuenta.suspendida)) cuenta = null;
+    }
+    if (cuenta) {
+      copia.sesion = { cuenta_id: cuenta.id, desde: (sesionAnterior.desde || estado.hoy) };
+      copia.rol = cuenta.rol;
+    } else {
+      copia.sesion = null;
+      copia.rol = estado.rol || 'admin';
+    }
+    copia.portal_sesion = portal;
+    const marcador = nube ? nube.aplicando : false;
+    if (nube) nube.aplicando = true;
+    estado = copia;
+    guardar(estado);
+    if (nube) nube.aplicando = marcador;
+  }
+
+  function nubeIniciarSesion() {
+    if (nube) return Promise.resolve();
+    const info = nubeLeerInfoLocal();
+    if (!info) return Promise.resolve();
+    if (!estado.sesion) {
+      if (info.codigo) nubeGuardarCodigo(info.codigo);
+      nubeLimpiarInfoLocal();
+      return Promise.resolve();
+    }
+    nubeActivar(info);
+    const actual = nube;
+    actual.aplicando = true;
+    return nubeApi({ accion: 'estado', codigo: actual.codigo }, actual.token)
+      .then(function (res) {
+        if (nube !== actual) return;
+        actual.version = Number(res.version) || actual.version;
+        nubeAplicarEstadoRemoto(res.estado);
+        const cuenta = cuentaActual();
+        if (!cuenta || nubeEmail(cuenta.email) !== actual.email) {
+          nubeDesconectar();
+        } else {
+          actual.aplicando = false;
+          actual.estado = 'sincronizado';
+          nubePersistir();
+        }
+        render();
+      })
+      .catch(function (err) {
+        if (nube !== actual) return;
+        actual.aplicando = false;
+        if (err && err.status === 401) {
+          nubeDesconectar();
+          toast('Su sesión en línea venció. Vuelva a entrar.', 'error');
+        } else {
+          actual.estado = 'error';
+          nubePersistir();
+        }
+        render();
+      });
+  }
+
+  function nubeProgramar() {
+    if (!nube || nube.conflicto || nube.aplicando) return;
+    if (typeof setTimeout !== 'function') return;
+    nube.sucio = true;
+    if (nube.enviando) return;
+    if (nube.timer) clearTimeout(nube.timer);
+    nube.timer = setTimeout(function () {
+      if (!nube) return;
+      nube.timer = null;
+      nubeEnviar();
+    }, 800);
+  }
+
+  function nubeEnviar() {
+    const actual = nube;
+    if (!actual || actual.conflicto) return;
+    if (actual.enviando) { actual.sucio = true; return; }
+    actual.enviando = true;
+    actual.sucio = false;
+    actual.estado = 'guardando';
+    const version = actual.version;
+    nubeApi({
+      accion: 'guardar',
+      codigo: actual.codigo,
+      version: version,
+      estado: nubeSanitizar(estado),
+    }, actual.token).then(function (res) {
+      if (nube !== actual) return;
+      actual.enviando = false;
+      actual.version = Number(res.version) || (version + 1);
+      actual.estado = 'sincronizado';
+      nubePersistir();
+      if (actual.sucio && !actual.conflicto) {
+        actual.sucio = false;
+        nubeEnviar();
+      }
+    }).catch(function (err) {
+      if (nube !== actual) return;
+      actual.enviando = false;
+      if (err && err.status === 409) {
+        actual.conflicto = true;
+        actual.estado = 'conflicto';
+        if (err.datos && err.datos.version) actual.version = Number(err.datos.version);
+        nubePersistir();
+        if (typeof window !== 'undefined' && typeof window.alert === 'function') {
+          window.alert('Otro usuario guardó cambios antes que usted. Recargue la página para actualizar.');
+        } else {
+          toast('Otro usuario guardó cambios. Recargue la página.', 'error');
+        }
+        render();
+      } else if (err && err.status === 401) {
+        nubeDesconectar();
+        toast('Su sesión en línea venció. Vuelva a entrar.', 'error');
+        render();
+      } else {
+        actual.estado = 'error';
+        nubePersistir();
+        if (typeof setTimeout === 'function') {
+          if (actual.reintento) clearTimeout(actual.reintento);
+          actual.reintento = setTimeout(function () {
+            if (nube !== actual) return;
+            actual.reintento = null;
+            nubeEnviar();
+          }, 5000);
+        }
+      }
+    });
+  }
+
+  function nubePublicar() {
+    const cuenta = cuentaActual();
+    if (!cuenta) return Promise.resolve({ ok: false, error: 'Inicie sesión como administrador para publicar la empresa.' });
+    if (!nubePuedeAdministrar()) return Promise.resolve({ ok: false, error: 'Solo el administrador puede publicar la empresa.' });
+    if (nube) return Promise.resolve({ ok: true, codigo: nube.codigo });
+    return nubeApi({
+      accion: 'publicar', adminEmail: cuenta.email, estado: nubeSanitizar(estado),
+    }).then(function (res) {
+      nubeActivar({ codigo: res.codigo, token: res.token, version: res.version, email: res.email || cuenta.email });
+      nube.estado = 'sincronizado';
+      return { ok: true, codigo: res.codigo };
+    }).catch(function (err) {
+      return { ok: false, error: (err && err.message) || 'No se pudo publicar la empresa.' };
+    });
+  }
+
+  function nubeEntrar(datos) {
+    const codigo = nubeNormalizarCodigo(datos.empresa);
+    const email = nubeEmail(datos.email);
+    const clave = String(datos.clave || '');
+    if (!codigo || !email || !clave) {
+      return Promise.resolve({ ok: false, error: 'Escriba el código de empresa, su correo y su clave.' });
+    }
+    return nubeApi({ accion: 'entrar', codigo: codigo, email: email, clave: clave }).then(function (res) {
+      nubeActivar({ codigo: res.codigo, token: res.token, version: res.version, email: res.email || email });
+      nube.aplicando = true;
+      nubeAplicarEstadoRemoto(res.estado);
+      const r = entrarSistema({ email: email, clave: clave });
+      nube.aplicando = false;
+      if (!r.ok) {
+        nubeDesconectar();
+        return { ok: false, error: r.error || 'No se pudo iniciar la sesión.' };
+      }
+      nube.estado = 'sincronizado';
+      nubePersistir();
+      return { ok: true };
+    }).catch(function (err) {
+      if (nube) nube.aplicando = false;
+      return { ok: false, error: (err && err.message) || 'No se pudo entrar a la empresa en línea.' };
+    });
+  }
+
+  function nubeEstadoTexto() {
+    if (!nube) return '';
+    if (nube.conflicto || nube.estado === 'conflicto') {
+      return 'Conflicto: otro usuario guardó cambios. Recargue la página para actualizar.';
+    }
+    if (nube.estado === 'error') return 'Sin conexión. Se reintentará automáticamente.';
+    if (nube.estado === 'guardando') return 'Guardando cambios...';
+    return 'Sincronizado.';
+  }
+
+  function nubeTarjetaHTML() {
+    if (!nubePuedeAdministrar()) return '';
+    const codigoGuardado = nubeCodigoGuardado();
+    let cuerpo;
+    if (nube) {
+      cuerpo = '<p class="tenue">Los empleados pueden entrar desde otros equipos con este código:</p>' +
+        '<p style="font-size:1.3rem;letter-spacing:.08em"><strong><code>' + esc(nube.codigo) + '</code></strong></p>' +
+        '<p class="tenue">' + esc(nubeEstadoTexto()) + '</p>' +
+        '<div class="acciones-form">' +
+          '<button class="btn btn--primario" type="button" data-accion="nube-copiar" data-codigo="' + esc(nube.codigo) + '">Copiar código</button>' +
+          '<button class="btn btn--fantasma" type="button" data-accion="nube-sincronizar">Sincronizar ahora</button>' +
+        '</div>' +
+        '<p class="tenue">Cada empleado debe tener su usuario en «Crear usuario» y entrar en <strong>Entrar como empleado → Empresa en línea</strong> con el código, su correo y su clave.</p>';
+    } else if (codigoGuardado) {
+      cuerpo = '<p class="tenue">Esta empresa ya fue publicada en este navegador con el código:</p>' +
+        '<p style="font-size:1.3rem;letter-spacing:.08em"><strong><code>' + esc(codigoGuardado) + '</code></strong></p>' +
+        '<p class="tenue">Para reconectarla se cerrará esta sesión local y se abrirá el acceso de empleado.</p>' +
+        '<button class="btn btn--primario" type="button" data-accion="nube-reconectar">Reconectar en línea</button>';
+    } else {
+      cuerpo = '<p class="tenue">Publique esta empresa para que los empleados entren desde otros equipos con su correo y clave. Se compartirán los datos de la empresa y las cuentas internas de este navegador.</p>' +
+        '<button class="btn btn--primario" type="button" data-accion="nube-publicar">Publicar empresa en línea</button>';
+    }
+    return '<section class="tarjeta" id="nube-empresa"><header class="tarjeta__cab"><div><h2>Empresa en línea</h2>' +
+      '<p>Acceso multiusuario desde otros equipos.</p></div></header>' + cuerpo + '</section>';
   }
 
   // ---------------------------------------------------------- portal de vendedores y proveedores
@@ -25412,7 +25811,31 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
       '</div></div></div>';
   }
 
+  function vistaEntrarEmpleadoNube(params) {
+    const codigo = nubeNormalizarCodigo((params && params.get && params.get('empresa')) || nubeCodigoGuardado());
+    return marcoPublico('Entrar como empleado', 'Entre a su empresa en línea o use una cuenta local de este navegador.',
+      '<h2>Empresa en línea</h2>' +
+      '<p class="tenue">Si su empresa fue publicada en Costear en línea, use el código de empresa y su cuenta interna.</p>' +
+      '<form data-form="nube-entrar">' +
+        '<label class="campo"><span>Código de empresa</span><input name="empresa" required autocomplete="off" autocapitalize="characters" placeholder="Código que le dio su administrador" value="' + esc(codigo) + '"></label>' +
+        '<label class="campo"><span>Correo</span><input type="email" name="email" required autocomplete="username"></label>' +
+        '<label class="campo"><span>Contraseña</span><input type="password" name="clave" required minlength="6" autocomplete="current-password"></label>' +
+        '<div class="acciones-form"><button class="btn btn--primario" type="submit" style="width:100%">Entrar a empresa en línea</button></div>' +
+      '</form>' +
+      '<hr style="border:0;border-top:1px solid var(--line-2,#E2E8F0);margin:22px 0">' +
+      '<h2>Entrar en este navegador</h2>' +
+      '<p class="tenue">Use una cuenta local guardada en este equipo (modo sin conexión).</p>' +
+      '<form data-form="entrar">' +
+        '<label class="campo"><span>Correo</span><input type="email" name="email" required autocomplete="username"></label>' +
+        '<label class="campo"><span>Contraseña</span><input type="password" name="clave" required autocomplete="current-password"></label>' +
+        '<div class="acciones-form"><button class="btn btn--primario" type="submit" style="width:100%">Entrar como empleado</button></div>' +
+      '</form>',
+      '<a href="#/entrar">← Elegir otro tipo de acceso</a> · <a href="#/registro">Crear una cuenta</a> · ' +
+      '<a href="#/recuperar">Olvidé mi contraseña</a> · <a href="index.html">Inicio</a>');
+  }
+
   function vistaEntrar(params) {
+    if (params && params.get && params.get('empleado') === '1') return vistaEntrarEmpleadoNube(params);
     const empleado = params && params.get && params.get('empleado') === '1';
     if (empleado) {
       return marcoPublico('Entrar como empleado', 'Use su correo y contraseña interna.',
@@ -26311,6 +26734,7 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
         kpi({ etiqueta: 'Roles', icono: 'equipo', tono: 'ambar', valor: '<span class="cifra-conteo">' + roles.length + '</span>',
           pie: '<span class="tenue">disponibles</span>' }) +
       '</div>' +
+      (nubePuedeAdministrar() ? nubeTarjetaHTML() : '') +
       '<section class="tarjeta"><header class="tarjeta__cab"><div><h2>Crear usuario</h2>' +
         '<p>El administrador asigna el rol y una clave inicial; el usuario entra con ese correo y clave.</p></div></header>' +
         '<form data-form="usuario-crear"><div class="rejilla rejilla--3">' +
@@ -27851,6 +28275,7 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
         navScroll = nav.scrollTop;
       }, 0);
     }, true);
+    nubeIniciarSesion();
     if (!location.hash) location.hash = '#/';
     render();
     if (typeof setInterval === 'function') {
@@ -28122,6 +28547,17 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
     enviarMensaje: enviarMensaje, marcarLeido: marcarLeido, conversacionesDe: conversacionesDe,
     noLeidosDe: noLeidosDe, usuarioDeCuenta: usuarioDeCuenta, mensajesEntre: mensajesEntre,
     setConMensaje: function (c) { conMensaje = c; },
+    Nube: {
+      sanitizar: nubeSanitizar,
+      publicar: nubePublicar,
+      entrar: nubeEntrar,
+      iniciar: nubeIniciarSesion,
+      sincronizar: nubeEnviar,
+      codigoGuardado: nubeCodigoGuardado,
+      activo: function () {
+        return nube ? { codigo: nube.codigo, version: nube.version, email: nube.email, estado: nube.estado } : null;
+      },
+    },
     sha256: sha256, hashClave: hashClave,
     registrarCuenta: registrarCuenta, entrarSistema: entrarSistema, salirSistema: salirSistema,
     recuperarClave: recuperarClave, activarPlan: activarPlan, sesionActiva: sesionActiva,

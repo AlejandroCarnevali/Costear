@@ -25,7 +25,7 @@ contabilidad gerencial con asientos y balance, conciliación bancaria, pedidos,
 inventario, cuentas por cobrar, vendedores y
 tesorería en una sola pantalla, con doble moneda (USD y Bs) y tasa BCV.
 
-Construido desde cero: **cero dependencias, cero código de terceros, cero marca ajena.**
+El archivo HTML se construyó desde cero: **sin dependencias externas, sin código de terceros y sin marca ajena**. Las ediciones de archivo único siguen siendo autocontenidas; el modo «Empresa en línea» usa el cliente oficial `@libsql/client` en el servidor de Vercel.
 
 > **Tres ediciones de archivo único.** `costear.html` es la edición completa,
 > `costear-comercial.html` la de compra y venta, y `costear-basic.html` la esencial
@@ -78,7 +78,7 @@ o directamente:
 
 ```bash
 node --no-warnings src/server.js
-npm test          # auditoría automatizada (30 pruebas)
+npm test          # auditoría automatizada (41 pruebas)
 ```
 
 Luego abra **http://127.0.0.1:4173**
@@ -96,6 +96,10 @@ Luego abra **http://127.0.0.1:4173**
 
 Variables de entorno: `PORT` (4173), `HOST` (127.0.0.1), `COSTEAR_DB`.
 Para regenerar los datos de demostración: `npm run reset`.
+
+> Las credenciales de la tabla anterior son del **servidor local**. La app de un
+> solo archivo usa cuentas locales guardadas en el navegador; si se publica con
+> «Empresa en línea», los empleados entran con el código de empresa. Ver sección 13.
 
 ---
 
@@ -188,7 +192,8 @@ costear/
 │   └── ui/
 │       ├── layout.js      armazón, iconos, componentes, login
 │       └── pages.js       las pantallas
-├── tests/audit.test.mjs   30 pruebas de auditoría
+├── tests/audit.test.mjs   41 pruebas
+├── tests/nube.test.mjs    22 comprobaciones del modo en línea de auditoría
 └── tools/q.mjs            consulta rápida para verificación manual
 ```
 
@@ -234,6 +239,11 @@ seguridad y despliegue multiempresa real.
 
 Resultado actual: **41/41 en verde (incluye la pasarela)**.
 
+La app de un solo archivo tiene sus propias auditorías: maestra 253/253, comercial
+36/36, Basic 36/36, 3D 253/253 y landing 9/9. El modo «Empresa en línea» se prueba
+de punta a punta con `node tests/nube.test.mjs` (22/22): publica desde un navegador
+simulado, entra desde otro y comprueba la sincronización y el conflicto de versiones.
+
 ---
 
 ## 9. Lo que falta para ser "mejor" de verdad
@@ -257,6 +267,11 @@ La autenticación es real y los permisos se aplican en el servidor, pero para
 publicarlo en internet faltan: **HTTPS**, copias de seguridad programadas, límite de
 intentos distribuido si se escala a varias instancias, y un proceso de alta de
 empresas. Nada de eso está en esta versión.
+
+El modo «Empresa en línea» de la app HTML guarda un estado JSON compartido y
+autentica a los empleados contra las cuentas de ese estado. Los permisos de la app
+se siguen evaluando en el cliente; es un acceso multiusuario para una empresa de
+confianza, no un backend de autorización con aislamiento por rol.
 
 ---
 
@@ -320,3 +335,56 @@ Para quitar la tarea:
 ```bat
 schtasks /Delete /TN "Costear - Reporte diario" /F
 ```
+
+---
+
+## 13. Empresa en línea (multiusuario)
+
+La versión publicada en Vercel permite que los empleados entren desde sus propios
+equipos. El estado de la empresa se guarda en Turso (libSQL) y se sincroniza
+automáticamente desde la app de un solo archivo.
+
+**Qué necesita**
+
+- Un proyecto de Vercel conectado a una base Turso con `TURSO_DATABASE_URL` y
+  `TURSO_AUTH_TOKEN` en Production, Preview y Development.
+- `api/nube.mjs` en la raíz del proyecto y `@libsql/client` en `package.json`.
+- Vercel instala las dependencias (`installCommand: npm install`); el resto del
+  sitio se sigue sirviendo como archivos estáticos.
+
+**Cómo se activa**
+
+1. Entre al Costear publicado con una cuenta administradora o master.
+2. Cree los usuarios de los empleados en **Usuarios → Crear usuario**.
+3. En la misma pantalla, en la sección **Empresa en línea**, pulse **Publicar
+   empresa en línea**. Se sube el estado actual (empresa, catálogo, cuentas, etc.) y
+   se muestra un código de 10 caracteres.
+4. Comparta el código con los empleados.
+5. Cada empleado abre `#/entrar?empleado=1`, usa el formulario **Empresa en línea**,
+   escribe el código, su correo y su clave.
+6. Los cambios se guardan en la nube unos 0,8 s después de cada guardado. Si dos
+   personas editan a la vez, la versión vieja recibe un conflicto y debe recargar la
+   página para no pisar cambios.
+
+**Notas**
+
+- Si la empresa ya se publicó en ese navegador, el código queda guardado. Al cerrar
+  sesión se borra el token, pero se conserva el código para volver a entrar.
+- El código de empresa no sustituye la clave de cada empleado: la API valida el
+  correo y la contraseña interna contra las cuentas publicadas.
+- La API expone `publicar`, `entrar`, `estado`, `guardar` y `ping` en `POST /api/nube`.
+  Las sesiones duran 30 días y se guardan fuera del estado compartido.
+- El estado compartido incluye las cuentas y sus hashes de contraseña. El modo está
+  pensado para el equipo de una misma empresa; no use el mismo código con terceros.
+- Disponible en la edición completa, comercial, Basic y 3D; Costear Agrícola sigue
+  su flujo independiente.
+- Los cambios en las cuentas y los datos llegan a otros empleados cuando su app
+  sincroniza, recarga o vuelven a entrar.
+
+**Prueba local**
+
+```bash
+node tests/nube.test.mjs
+```
+
+22/22 comprobaciones. Usa un archivo libSQL temporal; no necesita Turso.

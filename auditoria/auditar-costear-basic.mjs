@@ -86,7 +86,7 @@ const { Dominio, Consultas, Acciones, Vistas, Permisos, Modulos } = T;
 
 // ------------------------------------------------------------ estructura
 
-prueba('el archivo es autocontenido y de una sola pieza (tasas, pasarela y Telegram)', () => {
+prueba('el archivo es autocontenido y de una sola pieza (tasas, pasarela, Telegram y empresa en línea)', () => {
   afirmar(/^<!doctype html>/i.test(html.trim()), 'debe empezar con doctype');
   afirmar(/<\/html>\s*$/.test(html), 'debe cerrar html');
   afirmar(!/<script[^>]+src=/i.test(html), 'sin scripts externos');
@@ -94,7 +94,8 @@ prueba('el archivo es autocontenido y de una sola pieza (tasas, pasarela y Teleg
   const script = /<script>/g.test(html);
   afirmar(script, 'un script');
   const llamadas = (bloque[1].match(/fetch\s*\(/g) || []).length;
-  igual(llamadas, 1, 'una llamada directa (tasas); la pasarela usa un transporte explícito');
+  igual(llamadas, 2, 'dos llamadas directas: tasas y la API de empresa en línea; la pasarela usa un transporte explícito');
+  afirmar(/fetch\('\/api\/nube'/.test(bloque[1]), 'la empresa en línea usa la API /api/nube');
   const urls = bloque[1].match(/https?:\/\/[^\s'"`)]+/g) || [];
   const externas = urls.filter((u) => !/openxmlformats\.org|purl\.org|w3\.org|dolarapi\.com|127\.0\.0\.1|localhost|api\.telegram\.org/.test(u));
   afirmar(externas.length === 0, 'URLs no permitidas: ' + externas.slice(0, 3).join(', '));

@@ -12,5 +12,8 @@
     "test": "node --no-warnings tests/audit.test.mjs",
     "seed": "node --no-warnings src/seed.js",
     "reset": "node --no-warnings src/seed.js --reset"
+  },
+  "dependencies": {
+    "@libsql/client": "^0.18.0"
   }
 }

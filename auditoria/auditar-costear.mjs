@@ -91,11 +91,12 @@ const { Dominio, Consultas, Acciones, Vistas, Permisos } = T;
 
 // ------------------------------------------------------------ estructura
 
-prueba('el archivo es autocontenido: solo tasas, la pasarela y Telegram salen a la red', () => {
+prueba('el archivo es autocontenido: tasas, pasarela, Telegram y empresa en línea salen a la red', () => {
   afirmar(!/<script[^>]+src=/i.test(html), 'no debe cargar scripts externos');
   afirmar(!/<link[^>]+href=["']https?:/i.test(html), 'no debe cargar hojas externas');
   const llamadas = (bloque[1].match(/fetch\s*\(/g) || []).length;
-  igual(llamadas, 1, 'una llamada directa (tasas); la pasarela usa el mismo fetch como transporte');
+  igual(llamadas, 2, 'dos llamadas directas: tasas y la API de empresa en línea; la pasarela usa el mismo fetch como transporte');
+  afirmar(/fetch\('\/api\/nube'/.test(bloque[1]), 'la empresa en línea usa la API /api/nube');
   afirmar(/function iniciarPagoRemoto/.test(bloque[1]) && /function verificarPagoRemoto/.test(bloque[1]),
     'la pasarela sale por un transporte explícito');
   afirmar(!/XMLHttpRequest|sendBeacon|importScripts/.test(bloque[1]), 'sin otras salidas de red');
