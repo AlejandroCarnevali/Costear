@@ -374,7 +374,9 @@ automáticamente desde la app de un solo archivo.
   correo y la contraseña interna contra las cuentas publicadas.
 - La casilla **Perfil master** concede acceso total por encima del rol. Déjela
   desmarcada para los empleados que deban respetar los límites; la cuenta del autor
-  conserva master por diseño.
+  conserva master por diseño. La cuenta del autor tampoco se puede desactivar ni
+  cambiar de rol desde **Usuarios**, y al sincronizar el estado en línea se
+  normaliza siempre como activa y master.
 - La API expone `publicar`, `entrar`, `estado`, `guardar` y `ping` en `POST /api/nube`.
   Las sesiones duran 30 días y se guardan fuera del estado compartido.
 - El estado compartido incluye las cuentas y sus hashes de contraseña. El modo está
