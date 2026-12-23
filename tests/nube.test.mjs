@@ -96,15 +96,33 @@ try {
   });
   afirmar(registro && registro.ok, 'el administrador debe registrarse');
 
+  const campos = A.datosFormulario({
+    querySelectorAll: function () {
+      return [
+        { name: 'nombre', type: 'text', value: 'Ana', checked: false },
+        { name: 'master', type: 'checkbox', value: '1', checked: false },
+        { name: 'recordar', type: 'checkbox', value: '1', checked: true },
+        { name: 'radio', type: 'radio', value: 'a', checked: false },
+        { name: 'radio', type: 'radio', value: 'b', checked: true },
+      ];
+    },
+  });
+  afirmar(campos.nombre === 'Ana', 'los campos de texto deben leerse');
+  afirmar(campos.master === undefined, 'un checkbox desmarcado no debe viajar como activo');
+  afirmar(campos.recordar === '1', 'un checkbox marcado debe viajar con su valor');
+  afirmar(campos.radio === 'b', 'solo el radio marcado debe viajar');
+
   const alta = A.crearUsuarioAdmin({
     nombre: 'Empleado Prueba',
     email: 'empleado@prueba.local',
     clave: 'claveEmp1',
     confirmar: 'claveEmp1',
     rol: 'vendedor',
-    master: false,
+    master: campos.master,
   });
   afirmar(alta && alta.ok, 'el administrador debe crear el usuario empleado');
+  const cuentaEmpleado = A.estado.accesos.find(function (c) { return c.email === 'empleado@prueba.local'; });
+  afirmar(cuentaEmpleado && !cuentaEmpleado.master, 'un usuario con el checkbox desmarcado no debe quedar master');
   A.estado.marcaNube = 'compartida-123';
 
   const vista = A.Vistas.entrar(new URLSearchParams('empleado=1'));

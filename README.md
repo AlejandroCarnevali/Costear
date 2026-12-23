@@ -193,7 +193,7 @@ costear/
 │       ├── layout.js      armazón, iconos, componentes, login
 │       └── pages.js       las pantallas
 ├── tests/audit.test.mjs   41 pruebas
-├── tests/nube.test.mjs    22 comprobaciones del modo en línea de auditoría
+├── tests/nube.test.mjs    27 comprobaciones del modo en línea y formularios de auditoría
 └── tools/q.mjs            consulta rápida para verificación manual
 ```
 
@@ -241,7 +241,7 @@ Resultado actual: **41/41 en verde (incluye la pasarela)**.
 
 La app de un solo archivo tiene sus propias auditorías: maestra 253/253, comercial
 36/36, Basic 36/36, 3D 253/253 y landing 9/9. El modo «Empresa en línea» se prueba
-de punta a punta con `node tests/nube.test.mjs` (22/22): publica desde un navegador
+de punta a punta con `node tests/nube.test.mjs` (27/27): publica desde un navegador
 simulado, entra desde otro y comprueba la sincronización y el conflicto de versiones.
 
 ---
@@ -372,6 +372,9 @@ automáticamente desde la app de un solo archivo.
   sesión se borra el token, pero se conserva el código para volver a entrar.
 - El código de empresa no sustituye la clave de cada empleado: la API valida el
   correo y la contraseña interna contra las cuentas publicadas.
+- La casilla **Perfil master** concede acceso total por encima del rol. Déjela
+  desmarcada para los empleados que deban respetar los límites; la cuenta del autor
+  conserva master por diseño.
 - La API expone `publicar`, `entrar`, `estado`, `guardar` y `ping` en `POST /api/nube`.
   Las sesiones duran 30 días y se guardan fuera del estado compartido.
 - El estado compartido incluye las cuentas y sus hashes de contraseña. El modo está
@@ -387,4 +390,4 @@ automáticamente desde la app de un solo archivo.
 node tests/nube.test.mjs
 ```
 
-22/22 comprobaciones. Usa un archivo libSQL temporal; no necesita Turso.
+27/27 comprobaciones. Usa un archivo libSQL temporal; no necesita Turso.

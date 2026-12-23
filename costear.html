@@ -23945,19 +23945,28 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
     return '#' + (destino.charAt(0) === '/' ? destino : '/' + destino);
   }
 
+  function datosFormulario(form) {
+    const datos = {};
+    const elementos = form.querySelectorAll('input,select,textarea');
+    for (let i = 0; i < elementos.length; i++) {
+      const el = elementos[i];
+      if (!el.name) continue;
+      if (el.type === 'checkbox' || el.type === 'radio') {
+        if (el.checked) datos[el.name] = el.value;
+        continue;
+      }
+      datos[el.name] = el.value;
+    }
+    return datos;
+  }
+
   function onSubmit(e) {
     const form = e.target;
     const tipo = form.getAttribute && form.getAttribute('data-form');
     if (!tipo) return;
     e.preventDefault();
 
-    const datos = {};
-    const elementos = form.querySelectorAll('input,select,textarea');
-    for (let i = 0; i < elementos.length; i++) {
-      const el = elementos[i];
-      if (!el.name) continue;
-      datos[el.name] = el.value;
-    }
+    const datos = datosFormulario(form);
     // El botón que envía no forma parte de los campos: se lee aparte.
     const boton = e.submitter || null;
     if (boton && boton.name) datos[boton.name] = boton.value;
@@ -28703,6 +28712,7 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
         return nube ? { codigo: nube.codigo, version: nube.version, email: nube.email, estado: nube.estado } : null;
       },
     },
+    datosFormulario: datosFormulario,
     sha256: sha256, hashClave: hashClave,
     registrarCuenta: registrarCuenta, entrarSistema: entrarSistema, salirSistema: salirSistema,
     recuperarClave: recuperarClave, activarPlan: activarPlan, sesionActiva: sesionActiva,
