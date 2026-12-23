@@ -25426,6 +25426,8 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
     delete copia.sesion;
     delete copia.rol;
     delete copia.portal_sesion;
+    // La cuenta del autor nunca puede quedar inactiva o sin master al sincronizar.
+    normalizarCuentaAutorEnEstado(copia);
     const portal = estado.portal_sesion;
     const sesionAnterior = estado.sesion;
     let cuenta = null;
@@ -26407,6 +26409,7 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
     const c = estado.accesos.filter(function (x) { return x.id === Number(accesoId); })[0];
     if (!c) return fallo('Usuario no encontrado');
     if (estado.sesion && estado.sesion.cuenta_id === c.id) return fallo('No puede cambiar el rol de su propia cuenta');
+    if (esCuentaAutor(c)) return fallo('La cuenta del autor tiene licencia ilimitada; no puede cambiarse de rol');
     if (!rolesSistema().some(function (r) { return r.id === rol; })) return fallo('Rol no válido');
     c.rol = rol;
     const u = estado.usuarios.filter(function (x) { return x.id === c.usuario_id; })[0];
@@ -26421,6 +26424,7 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
     const c = estado.accesos.filter(function (x) { return x.id === Number(accesoId); })[0];
     if (!c) return fallo('Usuario no encontrado');
     if (estado.sesion && estado.sesion.cuenta_id === c.id) return fallo('No puede desactivar su propia cuenta');
+    if (esCuentaAutor(c)) return fallo('La cuenta del autor no puede desactivarse');
     c.activo = activo ? 1 : 0;
     c.suspendida = 0;
     const u = estado.usuarios.filter(function (x) { return x.id === c.usuario_id; })[0];
@@ -26771,7 +26775,9 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
           { titulo: 'Último acceso' }, { titulo: 'Acciones' }],
           lista.map(function (c) {
             const esPropio = propio.id === c.id;
-            const selector = esPropio ? '<span class="tenue">' + esc(c.rol) + '</span>' :
+            const esAutor = esCuentaAutor(c);
+            const protegido = esPropio || esAutor;
+            const selector = protegido ? '<span class="tenue">' + esc(c.rol) + '</span>' :
               '<form data-form="usuario-rol" style="display:flex;gap:6px;align-items:center">' +
                 '<input type="hidden" name="id" value="' + c.id + '">' +
                 '<select name="rol">' + roles.map(function (r) {
@@ -26780,12 +26786,13 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
                 '<button class="btn btn--fantasma btn--xs" type="submit">Guardar</button></form>';
             const activo = c.activo !== 0;
             return '<tr><td><strong>' + esc(c.nombre) + '</strong>' +
-              ((c.master || esCuentaAutor(c)) ? ' <span class="chip chip--suave">Master</span>' : '') +
-              (esPropio ? '<small class="tenue">Su cuenta</small>' : '') + '</td>' +
+              ((c.master || esAutor) ? ' <span class="chip chip--suave">Master</span>' : '') +
+              (esPropio ? '<small class="tenue">Su cuenta</small>' : '') +
+              (esAutor ? ' <small class="tenue">Cuenta del autor</small>' : '') + '</td>' +
               '<td class="tenue">' + esc(c.email) + '</td><td>' + selector + '</td>' +
               '<td>' + (activo ? badge('verde', 'Activo') : badge('rojo', 'Inactivo')) + '</td>' +
               '<td class="tenue">' + (c.ultimo_acceso ? fmtFecha(c.ultimo_acceso) : '—') + '</td>' +
-              '<td class="num">' + (esPropio ? '' :
+              '<td class="num">' + (protegido ? '' :
                 '<button class="btn btn--fantasma btn--xs" type="button" data-accion="usuario-activo" data-id="' + c.id +
                   '" data-activo="' + (activo ? '0' : '1') + '">' + (activo ? 'Desactivar' : 'Activar') + '</button>') +
               '</td></tr>';

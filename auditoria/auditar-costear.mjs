@@ -4483,6 +4483,26 @@ prueba('procesos: las pantallas nuevas se dibujan sin datos sin resolver', () =>
   afirmar(pantallas.resultados.includes('Estado de resultados'), 'resultados');
 });
 
+prueba('protege la cuenta del autor frente a desactivación y cambio de rol', () => {
+  T.setRol('admin');
+  const alta = T.crearUsuarioAdmin({
+    nombre: 'Autor Costear', email: 'racarnevalig@gmail.com',
+    clave: 'clave123', confirmar: 'clave123', rol: 'admin', master: true,
+  });
+  afirmar(alta.ok, 'alta del autor: ' + (alta && alta.error));
+  const autor = T.estado.accesos.filter(function (c) { return c.email === 'racarnevalig@gmail.com'; })[0];
+  afirmar(autor && autor.master && autor.activo, 'autor activo y master');
+  afirmar(!T.cambiarRolUsuario(autor.id, 'vendedor').ok, 'el autor no cambia de rol');
+  afirmar(!T.alternarUsuario(autor.id, false).ok, 'el autor no se desactiva');
+  afirmar(autor && autor.activo && autor.master && autor.rol === 'admin', 'el autor sigue operativo');
+  const vista = T.Vistas.usuarios();
+  const fila = vista.split('<tr>').filter(function (f) { return f.indexOf('racarnevalig@gmail.com') >= 0; })[0] || '';
+  afirmar(fila && fila.indexOf('data-form="usuario-rol"') < 0 && fila.indexOf('data-accion="usuario-activo"') < 0,
+    'la cuenta del autor no ofrece rol ni desactivación');
+  T.estado.accesos = T.estado.accesos.filter(function (c) { return c.email !== 'racarnevalig@gmail.com'; });
+  T.estado.usuarios = T.estado.usuarios.filter(function (u) { return u.email !== 'racarnevalig@gmail.com'; });
+});
+
 prueba('pagos: la configuración nace en transferencia y solo la edita el administrador', () => {
   T.setRol('admin');
   const cfg = T.estado.pagos_config;
