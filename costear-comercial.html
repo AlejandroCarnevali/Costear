@@ -1886,17 +1886,26 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
 
   function esMasterActual() {
     const s = estadoCargado();
-    if (!s) return false;
-    if (s.rol === 'master') return true;
-    if (!s.sesion) return false;
+    if (!s || !s.sesion) return false;
     const c = (s.accesos || []).filter(function (x) { return x.id === s.sesion.cuenta_id; })[0];
-    if (!c) return false;
-    if (c.master) return true;
-    try { return esCuentaAutor(c); } catch (e) { return false; }
+    return Boolean(c && c.master);
   }
+
+  /** La única cuenta master de la empresa (no se crea otra desde Usuarios). */
+  function cuentaMaster() {
+    const s = estadoCargado();
+    if (!s || !Array.isArray(s.accesos)) return null;
+    return s.accesos.filter(function (c) { return c.master; })[0] || null;
+  }
+
+  // El alta de cuentas (usuarios y suscriptores), el cambio de usuarios y el
+  // plan quedan reservados al comprador/master. Los roles, actividades, licencia
+  // y la gestión de suscriptores existentes siguen delegables al Administrador.
+  const ACCIONES_SOLO_MASTER = [];
 
   function puede(rol, accion) {
     if (esMasterActual()) return true;
+    if (ACCIONES_SOLO_MASTER.indexOf(accion) >= 0) return false;
     const permitidos = permisosActuales()[accion];
     return Array.isArray(permitidos) && permitidos.indexOf(rol) >= 0;
   }
@@ -2437,6 +2446,7 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
     (s.pedidos || []).forEach(function (p) {
       if (/^PED-/.test(String(p.numero || ''))) p.numero = String(p.numero).replace(/^PED-/, 'ORD-');
     });
+    normalizarMaster(s);
     return s;
   }
 
@@ -3399,7 +3409,7 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
   // ---------------------------------------------------------- cuenta del autor
   //
   // El propietario del producto no se cobra a sí mismo. Su cuenta conserva el
-  // plan Empresa (usuarios ilimitados) sin vencimiento. Es una lista nominada:
+  // plan Empresa (empleados ilimitados) sin vencimiento. Es una lista nominada:
   // las demás cuentas siguen su suscripción, su prueba y su vencimiento normal.
 
   const CUENTAS_AUTOR = ['racarnevalig@gmail.com'];
@@ -3419,7 +3429,38 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
     if (c.estado_suscripcion !== 'ilimitada') { c.estado_suscripcion = 'ilimitada'; cambio = true; }
     if (c.suspendida) { c.suspendida = 0; cambio = true; }
     if (c.activo === 0) { c.activo = 1; cambio = true; }
-    if (!c.master) { c.master = 1; cambio = true; }
+    return cambio;
+  }
+
+  /**
+   * Garantiza un solo master. Solo se usa como migración de estados anteriores:
+   * si no hay ninguno, conserva al autor si estaba como master o al primer
+   * administrador. Las empresas nuevas ya nacen con su master explícito.
+   */
+  function normalizarMaster(s) {
+    if (!s || !Array.isArray(s.accesos) || !s.accesos.length) return false;
+    let cambio = false;
+    const marcados = s.accesos.filter(function (c) { return c.master; });
+    if (!marcados.length) {
+      const autor = s.accesos.filter(function (c) { return esCuentaAutor(c); })[0];
+      const admin = s.accesos.filter(function (c) { return c.rol === 'admin'; })[0];
+      const elegido = autor || admin || s.accesos.filter(function (c) { return c.activo !== 0; })[0] || s.accesos[0];
+      if (elegido) { elegido.master = 1; cambio = true; }
+    } else if (marcados.length > 1) {
+      const sesion = s.sesion
+        ? s.accesos.filter(function (c) { return c.id === s.sesion.cuenta_id; })[0]
+        : null;
+      const conservar = (sesion && sesion.master) ? sesion
+        : marcados.slice().sort(function (a, b) { return Number(a.id) - Number(b.id); })[0];
+      marcados.forEach(function (c) {
+        if (c !== conservar && c.master) { c.master = 0; cambio = true; }
+      });
+    }
+    const master = s.accesos.filter(function (c) { return c.master; })[0];
+    if (master) {
+      if (master.activo === 0) { master.activo = 1; cambio = true; }
+      if (master.suspendida) { master.suspendida = 0; cambio = true; }
+    }
     return cambio;
   }
 
@@ -3506,6 +3547,7 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
   // Reconoce la licencia del autor en un estado ya guardado (por ejemplo, una
   // prueba que venció) y la deja escrita una sola vez en este navegador.
   if (normalizarCuentaAutorEnEstado(estado)) guardar(estado);
+  if (normalizarMaster(estado)) guardar(estado);
 
   function siguienteId(coleccion) {
     const arr = estado[coleccion] || [];
@@ -7458,6 +7500,7 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
         items: g.items.filter(function (i) {
           if (i.modulo && !moduloPermitido(i.modulo)) return false;
           if (!areaActiva(i.id)) return false;
+          if (i.id === 'usuarios' && !esMasterActual()) return false;
           if (i.permiso && !puede(estado.rol, i.permiso)) return false;
           return true;
         }).sort(function (a, b) {
@@ -24673,15 +24716,24 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
         return;
       }
     } else if (tipo === 'registro') {
-      r = registrarCuenta({
+      r = registrarEmpresa({
+        empresa: datos.empresa, rif: datos.rif,
         nombre: datos.nombre, email: datos.email, clave: datos.clave,
         confirmar: datos.confirmar, plan: datos.plan,
         pregunta: datos.pregunta, respuesta: datos.respuesta,
       });
       if (r.ok) {
-        toast('Cuenta creada. Su prueba dura 14 días.', 'ok');
-        location.hash = rutaTrasAcceso();
-        render();
+        toast('Empresa creada. Publicando para obtener su código...', 'ok');
+        nubePublicar().then(function (pub) {
+          if (pub && pub.ok) {
+            toast('Empresa publicada. Código: ' + pub.codigo, 'ok');
+          } else {
+            toast('Empresa creada, pero no se pudo publicar: ' + ((pub && pub.error) || 'error de conexión') +
+              '. Puede reintentar en Usuarios.', 'error');
+          }
+          location.hash = '#/usuarios';
+          render();
+        });
         return;
       }
     } else if (tipo === 'recuperar') {
@@ -24940,6 +24992,29 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
     return PLANES[(cuenta && cuenta.plan) || 'profesional'] || PLANES.profesional;
   }
 
+  /** El plan lo contrata el master; los empleados son cupos adicionales. */
+  function planEmpresaId() {
+    const master = cuentaMaster();
+    if (master && PLANES[master.plan]) return master.plan;
+    if (estado.suscripcion && PLANES[estado.suscripcion.plan]) return estado.suscripcion.plan;
+    return 'profesional';
+  }
+
+  function planEmpresa() {
+    return PLANES[planEmpresaId()] || PLANES.profesional;
+  }
+
+  function empleadosActivosEmpresa() {
+    return (estado.accesos || []).filter(function (c) {
+      return !c.master && c.activo !== 0 && !c.suspendida;
+    }).length;
+  }
+
+  /** Cupo de empleados activos además del master. */
+  function cupoEmpleadosEmpresa() {
+    return Number(planEmpresa().usuarios) || 0;
+  }
+
   function suscripcionVencida() {
     const cuenta = cuentaActual();
     if (esCuentaAutor(cuenta)) return false;
@@ -25113,6 +25188,11 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
   function crearSuscriptor(datos) {
     const no = permiso('suscriptores', null, 'sistema.suscriptores');
     if (no) return fallo(no);
+    if (!esMasterActual()) return fallo('Solo el master de la empresa puede agregar suscriptores');
+    if (empleadosActivosEmpresa() >= cupoEmpleadosEmpresa()) {
+      return fallo('El plan ' + planEmpresa().nombre + ' permite ' + cupoEmpleadosEmpresa() +
+        ' empleado(s) activo(s) además del master.');
+    }
     const nombre = String(datos.nombre || '').trim();
     const email = String(datos.email || '').trim().toLowerCase();
     const clave = String(datos.clave || '');
@@ -25149,7 +25229,13 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
     if (no) return fallo(no);
     const c = suscriptorDe(id);
     if (!c) return fallo('Suscriptor no encontrado');
+    if (c.master) return fallo('El master se gestiona desde Suscripción');
     if (esCuentaAutor(c)) return exito({ vence: null });
+    if ((c.activo === 0 || c.suspendida) &&
+      empleadosActivosEmpresa() >= cupoEmpleadosEmpresa()) {
+      return fallo('El plan ' + planEmpresa().nombre + ' ya tiene sus ' +
+        cupoEmpleadosEmpresa() + ' empleado(s) activo(s) además del master.');
+    }
     const cantidad = Math.max(1, Math.min(3650, Math.round(Number(dias) || 30)));
     const base = (c.vence && c.vence > estado.hoy) ? c.vence : estado.hoy;
     c.vence = sumarDias(base, cantidad);
@@ -25166,6 +25252,7 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
     if (no) return fallo(no);
     const c = suscriptorDe(id);
     if (!c) return fallo('Suscriptor no encontrado');
+    if (c.master) return fallo('El master de la empresa no puede suspenderse');
     if (esCuentaAutor(c)) return fallo('La cuenta del autor tiene licencia ilimitada');
     if (estado.sesion && estado.sesion.cuenta_id === c.id) {
       return fallo('No puede suspender la cuenta con la que está trabajando');
@@ -25186,6 +25273,7 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
     if (no) return fallo(no);
     const c = suscriptorDe(id);
     if (!c) return fallo('Suscriptor no encontrado');
+    if (c.master) return fallo('El master se gestiona desde Suscripción');
     if (esCuentaAutor(c)) return fallo('La cuenta del autor conserva la licencia ilimitada');
     if (PLANES[datos.plan]) c.plan = datos.plan;
     if (datos.rol) c.rol = rolValido(datos.rol);
@@ -25262,8 +25350,6 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
       : (['basico', 'profesional', 'empresa'].indexOf(datos.plan) >= 0 ? datos.plan : 'profesional');
     const rolNuevo = primera ? 'admin' : rolValido(PERFIL.rolNuevo);
 
-    // La cuenta se enlaza con la persona del directorio: por correo o, en el
-    // primer registro, con el administrador sembrado.
     let usuario = estado.usuarios.filter(function (u) { return u.email === email; })[0];
     if (!usuario && primera) usuario = estado.usuarios[0];
     if (!usuario) {
@@ -25292,6 +25378,63 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
     registrar('cuenta.creada', 'cuenta', id, email);
     guardar(estado);
     return exito({ id: id });
+  }
+
+  /**
+   * Alta pública de una empresa nueva desde la landing: base limpia, master
+   * comprador, plan elegido y código propio al publicarse en la nube.
+   */
+  function registrarEmpresa(datos) {
+    const nombre = String(datos.nombre || '').trim();
+    const email = String(datos.email || '').trim().toLowerCase();
+    const clave = String(datos.clave || '');
+    const confirmar = String(datos.confirmar || '');
+    const pregunta = String(datos.pregunta || '').trim();
+    const respuesta = String(datos.respuesta || '').trim();
+    const nombreEmpresa = String(datos.empresa || '').trim() || 'Mi empresa, C.A.';
+    const rifEmpresa = String(datos.rif || '').trim() || 'J-00000000-0';
+
+    if (nombre.length < 3) return fallo('Escriba su nombre completo');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return fallo('El correo no es válido');
+    if (clave.length < 6) return fallo('La contraseña debe tener al menos 6 caracteres');
+    if (clave !== confirmar) return fallo('Las contraseñas no coinciden');
+    if (!pregunta || respuesta.length < 2) return fallo('La pregunta de recuperación es obligatoria');
+
+    const autor = esCuentaAutor({ email: email });
+    const plan = autor ? 'empresa'
+      : (['basico', 'profesional', 'empresa'].indexOf(datos.plan) >= 0 ? datos.plan : 'profesional');
+    const s = estadoEnBlanco({ nombre: nombreEmpresa, rif: rifEmpresa });
+    // Empresa nueva: sin usuarios, datos ni licencia copiados de otra empresa.
+    s.usuarios = [];
+    s.accesos = [];
+    s.sesion = null;
+    s.portal_sesion = null;
+    s.suscripcion = null;
+    s.rol = 'admin';
+    const hoy = s.hoy;
+    const salt = saltNuevo();
+    const vence = autor ? null : sumarDias(hoy, 14);
+    s.usuarios.push({ id: 1, nombre: nombre, email: email, rol: 'admin', activo: 1, master: 1 });
+    s.accesos.push({
+      id: 1, nombre: nombre, email: email, salt: salt, hash: hashClave(clave, salt),
+      rol: 'admin', activo: 1, creado: hoy, plan: plan, usuario_id: 1,
+      vence: vence, estado_suscripcion: autor ? 'ilimitada' : 'prueba', suspendida: 0,
+      ultimo_acceso: hoy,
+      pregunta: pregunta, respuesta: hashClave(respuesta.toLowerCase(), salt),
+      master: 1,
+    });
+    s.sesion = { cuenta_id: 1, desde: hoy };
+    s.suscripcion = autor
+      ? { plan: 'empresa', estado: 'ilimitada', desde: hoy, vence: null, titular: email }
+      : { plan: plan, estado: 'prueba', desde: hoy, vence: vence, titular: email };
+
+    // La empresa anterior online queda guardada en su propio código; el nuevo
+    // registro no debe reutilizar su sesión ni sincronizar datos sobre ella.
+    if (nube) nubeDesconectar();
+    estado = s;
+    registrar('cuenta.creada', 'cuenta', 1, email + ' · master de empresa nueva');
+    guardar(estado);
+    return exito({ id: 1, plan: plan, empresa: s.empresa.nombre });
   }
 
   function entrarSistema(datos) {
@@ -25433,7 +25576,7 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
   }
 
   function nubePuedeAdministrar() {
-    return esMasterActual() || estado.rol === 'admin';
+    return esMasterActual();
   }
 
   function nubeAplicarEstadoRemoto(remoto) {
@@ -25441,7 +25584,8 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
     delete copia.sesion;
     delete copia.rol;
     delete copia.portal_sesion;
-    // La cuenta del autor nunca puede quedar inactiva o sin master al sincronizar.
+    // La cuenta del autor nunca queda inactiva al sincronizar; el master único
+    // se normaliza aparte y no se asigna por correo.
     normalizarCuentaAutorEnEstado(copia);
     const portal = estado.portal_sesion;
     const sesionAnterior = estado.sesion;
@@ -25460,6 +25604,7 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
       copia.rol = estado.rol || 'admin';
     }
     copia.portal_sesion = portal;
+    normalizarMaster(copia);
     const marcador = nube ? nube.aplicando : false;
     if (nube) nube.aplicando = true;
     estado = copia;
@@ -25579,8 +25724,8 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
 
   function nubePublicar() {
     const cuenta = cuentaActual();
-    if (!cuenta) return Promise.resolve({ ok: false, error: 'Inicie sesión como administrador para publicar la empresa.' });
-    if (!nubePuedeAdministrar()) return Promise.resolve({ ok: false, error: 'Solo el administrador puede publicar la empresa.' });
+    if (!cuenta) return Promise.resolve({ ok: false, error: 'Inicie sesión como master para publicar la empresa.' });
+    if (!nubePuedeAdministrar()) return Promise.resolve({ ok: false, error: 'Solo el master de la empresa puede publicarla.' });
     if (nube) return Promise.resolve({ ok: true, codigo: nube.codigo });
     return nubeApi({
       accion: 'publicar', adminEmail: cuenta.email, estado: nubeSanitizar(estado),
@@ -25641,7 +25786,7 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
           '<button class="btn btn--primario" type="button" data-accion="nube-copiar" data-codigo="' + esc(nube.codigo) + '">Copiar código</button>' +
           '<button class="btn btn--fantasma" type="button" data-accion="nube-sincronizar">Sincronizar ahora</button>' +
         '</div>' +
-        '<p class="tenue">Cada empleado debe tener su usuario en «Crear usuario» y entrar en <strong>Entrar como empleado → Empresa en línea</strong> con el código, su correo y su clave.</p>';
+        '<p class="tenue">Solo el master puede crear usuarios. Cada empleado entra en <strong>Entrar como empleado → Empresa en línea</strong> con el código, su correo y su clave.</p>';
     } else if (codigoGuardado) {
       cuerpo = '<p class="tenue">Esta empresa ya fue publicada en este navegador con el código:</p>' +
         '<p style="font-size:1.3rem;letter-spacing:.08em"><strong><code>' + esc(codigoGuardado) + '</code></strong></p>' +
@@ -25773,6 +25918,7 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
   function activarPlan(cual) {
     const no = permiso('tasa');
     if (no) return fallo(no);
+    if (!esMasterActual()) return fallo('Solo el master de la empresa puede cambiar el plan');
     const cuenta = cuentaActual();
     if (!cuenta) return fallo('Sesión no válida');
     if (esCuentaAutor(cuenta)) {
@@ -25781,6 +25927,11 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
       return exito({ plan: 'empresa' });
     }
     const plan = PLANES[cual] ? cual : 'profesional';
+    if (empleadosActivosEmpresa() > PLANES[plan].usuarios) {
+      return fallo('El plan ' + PLANES[plan].nombre + ' permite ' +
+        PLANES[plan].usuarios + ' empleado(s) activo(s) además del master. ' +
+        'Desactive empleados antes de bajar de plan.');
+    }
     cuenta.plan = plan;
     cuenta.vence = sumarDias((cuenta.vence && cuenta.vence > estado.hoy) ? cuenta.vence : estado.hoy, 30);
     cuenta.estado_suscripcion = 'activa';
@@ -25841,7 +25992,7 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
         '<label class="campo"><span>Contraseña</span><input type="password" name="clave" required autocomplete="current-password"></label>' +
         '<div class="acciones-form"><button class="btn btn--primario" type="submit" style="width:100%">Entrar como empleado</button></div>' +
       '</form>',
-      '<a href="#/entrar">← Elegir otro tipo de acceso</a> · <a href="#/registro">Crear una cuenta</a> · ' +
+      '<a href="#/entrar">← Elegir otro tipo de acceso</a> · <a href="#/registro">Registrar empresa</a> · ' +
       '<a href="#/recuperar">Olvidé mi contraseña</a> · <a href="index.html">Inicio</a>');
   }
 
@@ -25855,7 +26006,7 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
           '<label class="campo"><span>Contraseña</span><input type="password" name="clave" required autocomplete="current-password"></label>' +
           '<div class="acciones-form"><button class="btn btn--primario" type="submit" style="width:100%">Entrar como empleado</button></div>' +
         '</form>',
-        '<a href="#/entrar">← Elegir otro tipo de acceso</a> · <a href="#/registro">Crear una cuenta</a> · ' +
+        '<a href="#/entrar">← Elegir otro tipo de acceso</a> · <a href="#/registro">Registrar empresa</a> · ' +
         '<a href="#/recuperar">Olvidé mi contraseña</a> · <a href="index.html">Inicio</a>');
     }
     const tarjeta = function (letra, titulo, descripcion, items, href, boton) {
@@ -25888,31 +26039,33 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
             ['Existencia del inventario', 'Clientes asignados y cuentas por cobrar', 'Reportar pagos para verificación', 'Calendario de visitas'],
             '#/portal?tipo=vendedor', 'Entrar como vendedor') +
         '</div>' +
-        '<p class="tenue" style="margin-top:18px">¿No tiene cuenta? <a class="enlace" href="#/registro">Cree una para su empresa</a>. ' +
+        '<p class="tenue" style="margin-top:18px">¿Su empresa no está registrada? <a class="enlace" href="#/registro">Registre su empresa</a>. ' +
           'Los portales de clientes, proveedores y vendedores los crea el administrador.</p>' +
       '</main></div>';
   }
 
   function vistaRegistro() {
-    return marcoPublico('Crear cuenta', 'El primer usuario queda como administrador.',
+    return marcoPublico('Registrar empresa', 'El comprador queda como master único. La empresa nace con sus propios datos y recibe un código para los empleados.',
       '<form data-form="registro">' +
-        '<label class="campo"><span>Nombre completo</span><input name="nombre" required></label>' +
+        '<label class="campo"><span>Nombre de la empresa</span><input name="empresa" required placeholder="Distribuidora Ejemplo, C.A."></label>' +
+        '<label class="campo"><span>RIF</span><input name="rif" required placeholder="J-12345678-9"></label>' +
+        '<label class="campo"><span>Nombre completo del master</span><input name="nombre" required></label>' +
         '<label class="campo"><span>Correo</span><input type="email" name="email" required autocomplete="username"></label>' +
         '<div class="rejilla rejilla--2">' +
           '<label class="campo"><span>Contraseña</span><input type="password" name="clave" required minlength="6" autocomplete="new-password"></label>' +
           '<label class="campo"><span>Repetir contraseña</span><input type="password" name="confirmar" required autocomplete="new-password"></label>' +
         '</div>' +
         '<label class="campo"><span>Plan</span><select name="plan">' +
-          '<option value="basico">Básico · $19/mes</option>' +
-          '<option value="profesional" selected>Profesional · $39/mes</option>' +
-          '<option value="empresa">Empresa · $79/mes</option>' +
+          '<option value="basico">Básico · $19/mes · 1 empleado + master</option>' +
+          '<option value="profesional" selected>Profesional · $39/mes · 5 empleados + master</option>' +
+          '<option value="empresa">Empresa · $79/mes · 999 empleados + master</option>' +
         '</select></label>' +
         '<label class="campo"><span>Pregunta de recuperación</span>' +
           '<input name="pregunta" required placeholder="¿Cuál es el nombre de su primera empresa?"></label>' +
         '<label class="campo"><span>Respuesta</span><input name="respuesta" required></label>' +
-        '<div class="acciones-form"><button class="btn btn--primario" type="submit" style="width:100%">Crear cuenta y entrar</button></div>' +
+        '<div class="acciones-form"><button class="btn btn--primario" type="submit" style="width:100%">Registrar empresa y entrar</button></div>' +
       '</form>',
-      '¿Ya tiene cuenta? <a href="#/entrar">Entrar</a> · <a href="index.html">Inicio</a>');
+      '¿Ya tiene empresa? <a href="#/entrar">Entrar</a> · <a href="index.html">Inicio</a>');
   }
 
   function vistaRecuperar() {
@@ -26381,38 +26534,47 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
   // ---------------------------------------------------------- usuarios internos
 
   function crearUsuarioAdmin(datos) {
-    if (!puede(estado.rol, 'usuarios')) return fallo('Su rol no permite crear usuarios');
+    // Agregar usuarios es facultad exclusiva del comprador/master. Los roles
+    // administrativos de empleados no pueden crear cuentas ni promocionar master.
+    if (!esMasterActual()) return fallo('Solo el master de la empresa puede crear usuarios');
     const nombre = String(datos.nombre || '').trim();
     const email = String(datos.email || '').trim().toLowerCase();
     const clave = String(datos.clave || '');
     const confirmar = String(datos.confirmar || '');
     const rol = String(datos.rol || '').trim();
-    const master = datos.master === true || datos.master === '1' || datos.master === 1;
     if (nombre.length < 3) return fallo('Escriba el nombre del usuario');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return fallo('El correo no es válido');
     if (clave.length < 6) return fallo('La clave debe tener al menos 6 caracteres');
     if (clave !== confirmar) return fallo('Las claves no coinciden');
     if (!rolesSistema().some(function (r) { return r.id === rol; })) return fallo('Seleccione un rol válido');
     if (estado.accesos.some(function (c) { return c.email === email; })) return fallo('Ese correo ya tiene una cuenta');
+    const limite = cupoEmpleadosEmpresa();
+    if (empleadosActivosEmpresa() >= limite) {
+      return fallo('El plan ' + planEmpresa().nombre + ' permite ' + limite +
+        ' empleado(s) activo(s) además del master. Desactive un empleado o cambie de plan.');
+    }
 
     let usuario = estado.usuarios.filter(function (u) { return u.email === email; })[0];
     if (!usuario) {
-      usuario = { id: siguienteId('usuarios'), nombre: nombre, email: email, rol: rol, activo: 1, master: master ? 1 : 0 };
+      usuario = { id: siguienteId('usuarios'), nombre: nombre, email: email, rol: rol, activo: 1 };
       estado.usuarios.push(usuario);
     } else {
       usuario.nombre = nombre;
       usuario.rol = rol;
       usuario.activo = 1;
-      usuario.master = master ? 1 : 0;
     }
     const salt = saltNuevo();
     const id = siguienteId('accesos');
+    const jefe = cuentaMaster();
+    const plan = planEmpresaId();
     estado.accesos.push({
       id: id, nombre: nombre, email: email, salt: salt, hash: hashClave(clave, salt),
-      rol: rol, activo: 1, creado: estado.hoy, plan: 'empresa', usuario_id: usuario.id,
-      vence: null, estado_suscripcion: 'ilimitada', suspendida: 0, ultimo_acceso: '',
+      rol: rol, activo: 1, creado: estado.hoy, plan: plan, usuario_id: usuario.id,
+      vence: null,
+      estado_suscripcion: jefe ? (jefe.estado_suscripcion || 'activa') : 'activa',
+      suspendida: 0, ultimo_acceso: '',
       pregunta: 'Clave asignada por el administrador', respuesta: hashClave('costear', salt), interno: 1,
-      master: master ? 1 : 0,
+      master: 0,
     });
     registrar('usuario.creado', 'usuario', usuario.id, email + ' · ' + rol);
     guardar(estado);
@@ -26420,9 +26582,10 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
   }
 
   function cambiarRolUsuario(accesoId, rol) {
-    if (!puede(estado.rol, 'usuarios')) return fallo('Su rol no permite cambiar usuarios');
+    if (!esMasterActual()) return fallo('Solo el master de la empresa puede cambiar usuarios');
     const c = estado.accesos.filter(function (x) { return x.id === Number(accesoId); })[0];
     if (!c) return fallo('Usuario no encontrado');
+    if (c.master) return fallo('El master de la empresa no puede cambiar de rol');
     if (estado.sesion && estado.sesion.cuenta_id === c.id) return fallo('No puede cambiar el rol de su propia cuenta');
     if (esCuentaAutor(c)) return fallo('La cuenta del autor tiene licencia ilimitada; no puede cambiarse de rol');
     if (!rolesSistema().some(function (r) { return r.id === rol; })) return fallo('Rol no válido');
@@ -26435,11 +26598,16 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
   }
 
   function alternarUsuario(accesoId, activo) {
-    if (!puede(estado.rol, 'usuarios')) return fallo('Su rol no permite cambiar usuarios');
+    if (!esMasterActual()) return fallo('Solo el master de la empresa puede cambiar usuarios');
     const c = estado.accesos.filter(function (x) { return x.id === Number(accesoId); })[0];
     if (!c) return fallo('Usuario no encontrado');
+    if (c.master) return fallo('El master de la empresa no puede desactivarse');
     if (estado.sesion && estado.sesion.cuenta_id === c.id) return fallo('No puede desactivar su propia cuenta');
     if (esCuentaAutor(c)) return fallo('La cuenta del autor no puede desactivarse');
+    if (activo && c.activo === 0 && empleadosActivosEmpresa() >= cupoEmpleadosEmpresa()) {
+      return fallo('El plan ' + planEmpresa().nombre + ' ya tiene sus ' +
+        cupoEmpleadosEmpresa() + ' empleado(s) activo(s) además del master.');
+    }
     c.activo = activo ? 1 : 0;
     c.suspendida = 0;
     const u = estado.usuarios.filter(function (x) { return x.id === c.usuario_id; })[0];
@@ -26458,7 +26626,7 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
       filas: estado.accesos.slice().sort(function (a, b) {
         return String(a.nombre || '').localeCompare(String(b.nombre || ''));
       }).map(function (c) {
-        return [c.nombre || '', c.email || '', c.rol || '', (c.master || esCuentaAutor(c)) ? 'Sí' : '',
+        return [c.nombre || '', c.email || '', c.rol || '', c.master ? 'Sí' : '',
           c.activo !== 0 ? 'Activo' : 'Inactivo',
           c.ultimo_acceso ? fmtFecha(c.ultimo_acceso) : '', c.creado ? fmtFecha(c.creado) : ''];
       }),
@@ -26727,9 +26895,9 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
   }
 
   function vistaUsuarios() {
-    if (!puede(estado.rol, 'usuarios')) {
+    if (!esMasterActual()) {
       return layout({ titulo: 'Usuarios', activo: 'usuarios',
-        contenido: '<section class="tarjeta"><div class="vacio">Su rol no permite administrar usuarios.</div></section>' });
+        contenido: '<section class="tarjeta"><div class="vacio">Solo el master de la empresa puede administrar usuarios.</div></section>' });
     }
     const accesos = estado.accesos.slice().sort(function (a, b) {
       return String(a.nombre || '').localeCompare(String(b.nombre || ''));
@@ -26738,18 +26906,22 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
     const permisos = permisosActuales();
     const lista = accesos;
     const propio = cuentaActual() || {};
+    const limiteEmpleados = cupoEmpleadosEmpresa();
+    const activosEmpresa = empleadosActivosEmpresa();
     const contenido =
       '<div class="rejilla rejilla--kpi">' +
         kpi({ etiqueta: 'Usuarios', icono: 'equipo', valor: '<span class="cifra-conteo">' + lista.length + '</span>',
           pie: '<span class="tenue">cuentas con acceso</span>' }) +
-        kpi({ etiqueta: 'Activos', icono: 'check', tono: 'verde', valor: '<span class="cifra-conteo">' +
-          lista.filter(function (c) { return c.activo !== 0; }).length + '</span>', pie: '<span class="tenue">pueden entrar</span>' }) +
+        kpi({ etiqueta: 'Empleados activos', icono: 'check', tono: 'verde', valor: '<span class="cifra-conteo">' +
+          activosEmpresa + '</span><span class="tenue"> / ' + limiteEmpleados + '</span>',
+          pie: '<span class="tenue">cupo además del master · plan ' + esc(planEmpresa().nombre) + '</span>' }) +
         kpi({ etiqueta: 'Roles', icono: 'equipo', tono: 'ambar', valor: '<span class="cifra-conteo">' + roles.length + '</span>',
           pie: '<span class="tenue">disponibles</span>' }) +
       '</div>' +
       (nubePuedeAdministrar() ? nubeTarjetaHTML() : '') +
       '<section class="tarjeta"><header class="tarjeta__cab"><div><h2>Crear usuario</h2>' +
-        '<p>El administrador asigna el rol y una clave inicial; el usuario entra con ese correo y clave.</p></div></header>' +
+        '<p>Solo el master puede agregar empleados. El plan ' + esc(planEmpresa().nombre) + ' admite ' +
+        limiteEmpleados + ' empleado(s) activo(s) además del master; los empleados usan su correo y clave inicial.</p></div></header>' +
         '<form data-form="usuario-crear"><div class="rejilla rejilla--3">' +
           '<label class="campo"><span>Nombre</span><input name="nombre" required placeholder="Ana Pérez"></label>' +
           '<label class="campo"><span>Correo</span><input name="email" type="email" required placeholder="ana@empresa.com"></label>' +
@@ -26759,8 +26931,7 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
         '</div><div class="rejilla rejilla--2">' +
           '<label class="campo"><span>Clave inicial</span><input name="clave" type="password" required minlength="6" autocomplete="new-password"></label>' +
           '<label class="campo"><span>Repetir clave</span><input name="confirmar" type="password" required minlength="6" autocomplete="new-password"></label>' +
-        '</div><label class="campo" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" name="master" value="1">' +
-          '<span><strong>Perfil master</strong><small class="tenue" style="display:block">Ve y edita todo, sin restricciones de rol, módulo ni actividad.</small></span></label>' +
+        '</div>' +
         '<div class="acciones-form"><button class="btn btn--primario" type="submit">Crear usuario</button></div></form></section>' +
       '<section class="tarjeta"><header class="tarjeta__cab"><div><h2>Perfiles y roles</h2>' +
         '<p>Cree un perfil de acceso y luego asígnelo a los usuarios. Los permisos detallados se editan en Roles y permisos.</p></div>' +
@@ -26791,7 +26962,8 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
           lista.map(function (c) {
             const esPropio = propio.id === c.id;
             const esAutor = esCuentaAutor(c);
-            const protegido = esPropio || esAutor;
+            const esMaster = Boolean(c.master);
+            const protegido = esPropio || esAutor || esMaster;
             const selector = protegido ? '<span class="tenue">' + esc(c.rol) + '</span>' :
               '<form data-form="usuario-rol" style="display:flex;gap:6px;align-items:center">' +
                 '<input type="hidden" name="id" value="' + c.id + '">' +
@@ -26801,7 +26973,7 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
                 '<button class="btn btn--fantasma btn--xs" type="submit">Guardar</button></form>';
             const activo = c.activo !== 0;
             return '<tr><td><strong>' + esc(c.nombre) + '</strong>' +
-              ((c.master || esAutor) ? ' <span class="chip chip--suave">Master</span>' : '') +
+              (c.master ? ' <span class="chip chip--suave">Master</span>' : '') +
               (esPropio ? '<small class="tenue">Su cuenta</small>' : '') +
               (esAutor ? ' <small class="tenue">Cuenta del autor</small>' : '') + '</td>' +
               '<td class="tenue">' + esc(c.email) + '</td><td>' + selector + '</td>' +
@@ -26997,7 +27169,7 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
       (editar && esCuentaAutor(editar)
         ? '<section class="tarjeta"><header class="tarjeta__cab"><div><h2>Cuenta del autor</h2>' +
             '<p>' + esc(editar.nombre) + ' · ' + esc(editar.email) + '</p></div>' + etiquetaEstado(editar) + '</header>' +
-            '<p class="tenue">Licencia ilimitada: plan Empresa con usuarios ilimitados y sin vencimiento. ' +
+            '<p class="tenue">Licencia ilimitada: plan Empresa con empleados ilimitados y sin vencimiento. ' +
             'No se edita ni se suspende desde este panel.</p></section>'
         : editar
         ? '<section class="tarjeta"><header class="tarjeta__cab"><div><h2>Editar suscriptor</h2>' +
@@ -27105,7 +27277,7 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
         (id === actual ? '<span class="plan__cinta">Su plan</span>' : '') +
         '<h3>' + p.nombre + '</h3>' +
         '<div class="plan__precio">$' + p.precio + ' <small>/ mes</small></div>' +
-        '<p class="sub">Hasta ' + (p.usuarios > 100 ? 'usuarios ilimitados' : p.usuarios + ' usuario(s)') + '</p>' +
+        '<p class="sub">Hasta ' + p.usuarios + ' empleado(s) + master</p>' +
         '<ul><li>' + CATALOGO_MODULOS.length + ' módulos disponibles</li><li>La licencia se activa por módulo</li>' +
         '<li>Libros de IVA e ISLR</li><li>Excel y PDF</li></ul>' +
         '<button class="btn ' + (id === actual ? 'btn--primario' : 'btn--fantasma') + '" type="button" ' +
@@ -28226,7 +28398,7 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
     }
     if (camino === '/ajustes') return vistaAjustes();
     if (camino === '/prueba') return vistaPrueba();
-    if (camino === '/usuarios') return puede(estado.rol, 'usuarios') ? vistaUsuarios() : vistaSinPermiso('Usuarios');
+    if (camino === '/usuarios') return esMasterActual() ? vistaUsuarios() : vistaSinPermiso('Usuarios');
     if (camino === '/conexiones') return puede(estado.rol, 'usuarios') ? vistaConexiones() : vistaSinPermiso('Conexiones');
     if (camino === '/roles') return puede(estado.rol, 'roles') ? vistaRoles(params) : vistaSinPermiso('Roles y permisos');
     if (camino === '/suscriptores') {
@@ -28576,7 +28748,7 @@ body{background:var(--bg-canvas)!important;color:var(--text-primary)!important}
     },
     datosFormulario: datosFormulario,
     sha256: sha256, hashClave: hashClave,
-    registrarCuenta: registrarCuenta, entrarSistema: entrarSistema, salirSistema: salirSistema,
+    registrarCuenta: registrarCuenta, registrarEmpresa: registrarEmpresa, entrarSistema: entrarSistema, salirSistema: salirSistema,
     recuperarClave: recuperarClave, activarPlan: activarPlan, sesionActiva: sesionActiva,
     cuentaActual: cuentaActual, suscripcionVencida: suscripcionVencida, planDe: planDe, PLANES: PLANES,
     setMesLibro: function (m) { mesLibro = m; }, setAnioLibro: function (a) { anioLibro = a; },

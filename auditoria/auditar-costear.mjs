@@ -89,6 +89,27 @@ if (!T) {
 
 const { Dominio, Consultas, Acciones, Vistas, Permisos } = T;
 
+/** Da a un contexto de auditoría una única cuenta master compradora. */
+function asegurarMaster(ctx) {
+  let master = (ctx.estado.accesos || []).filter((c) => c.master && c.activo !== 0)[0];
+  if (!master) {
+    const id = (ctx.estado.accesos || []).reduce((m, c) => Math.max(m, Number(c.id) || 0), 0) + 1;
+    const salt = 'sal-auditoria-master';
+    master = {
+      id, nombre: 'Master Auditoría', email: 'master@auditoria.test',
+      salt, hash: ctx.hashClave('claveMaster1', salt), rol: 'admin', activo: 1,
+      creado: ctx.estado.hoy, plan: 'empresa', vence: null,
+      estado_suscripcion: 'ilimitada', suspendida: 0, ultimo_acceso: ctx.estado.hoy,
+      pregunta: 'Pregunta de auditoría', respuesta: ctx.hashClave('respuesta', salt),
+      master: 1, interno: 1,
+    };
+    ctx.estado.accesos.push(master);
+  }
+  ctx.estado.sesion = { cuenta_id: master.id, desde: ctx.estado.hoy };
+  ctx.estado.rol = 'admin';
+  return master;
+}
+
 // ------------------------------------------------------------ estructura
 
 prueba('el archivo es autocontenido: tasas, pasarela, Telegram y empresa en línea salen a la red', () => {
@@ -2186,6 +2207,9 @@ prueba('suscripción: prueba, vencimiento y activación', () => {
   T.setRol('admin');
   T.registrarCuenta({ nombre: 'Plan', email: 'plan@x.com', clave: '123456', confirmar: '123456', pregunta: 'p', respuesta: 'r' });
   const cuenta = T.cuentaActual();
+  // Este es el comprador de la empresa de prueba: único master.
+  T.estado.accesos.forEach(function (c) { if (c !== cuenta) c.master = 0; });
+  cuenta.master = 1;
 
   igual(T.estado.suscripcion.estado, 'prueba', 'arranca en prueba');
   igual(cuenta.plan, 'profesional', 'plan elegido');
@@ -2206,6 +2230,7 @@ prueba('suscripción: prueba, vencimiento y activación', () => {
   afirmar(html.includes('data-accion="pago-plan"'), 'botones de pago');
   afirmar(html.includes('Pasarela de pagos'), 'configuración de la pasarela');
   afirmar(html.includes('Licencia por módulos'), 'compra por módulos');
+  T.salirSistema();
 });
 
 // ------------------------------------------------------------ flota y transporte
@@ -4310,6 +4335,7 @@ prueba('contabilidad: balance general cuadra y muestra patrimonio', () => {
 prueba('procesos: las pantallas nuevas se dibujan sin datos sin resolver', () => {
   Acciones.reiniciar();
   T.setRol('admin');
+  asegurarMaster(T);
   const pantallas = {
     requisiciones: Vistas.requisiciones(),
     tiempos: Vistas.tiempos(new URLSearchParams('')),
@@ -4459,18 +4485,23 @@ prueba('procesos: las pantallas nuevas se dibujan sin datos sin resolver', () =>
   afirmar(loginNuevo.ok, 'usuario creado puede iniciar sesión');
   T.salirSistema();
   T.setRol('admin');
+  asegurarMaster(T);
   const usuarioMaster = T.crearUsuarioAdmin({
     nombre: 'Perfil Master', email: 'master@costear.local',
     clave: 'clave123', confirmar: 'clave123', rol: 'vendedor', master: true,
   });
   afirmar(usuarioMaster.ok && T.estado.accesos.some(function (c) {
-    return c.email === 'master@costear.local' && c.master;
-  }) && T.Vistas.usuarios().includes('Master'), 'crea perfil master: ' + (usuarioMaster && usuarioMaster.error));
+    return c.email === 'master@costear.local' && !c.master;
+  }), 'un empleado no se vuelve master aunque se marque: ' + (usuarioMaster && usuarioMaster.error));
+  afirmar(T.estado.accesos.filter(function (c) { return c.master; }).length === 1,
+    'la empresa conserva un solo master');
+  afirmar(T.Vistas.usuarios().includes('Master'), 'la pantalla identifica al master');
   const loginMaster = T.entrarSistema({ email: 'master@costear.local', clave: 'clave123' });
-  afirmar(loginMaster.ok && T.Permisos.puede('vendedor', 'usuarios') &&
-    T.Permisos.puede('vendedor', 'modulos'), 'el perfil master ve y edita todo');
+  afirmar(loginMaster.ok && !T.Permisos.puede('vendedor', 'usuarios') &&
+    !T.Permisos.puede('vendedor', 'modulos'), 'el empleado no hereda permisos de master');
   T.salirSistema();
   T.setRol('admin');
+  asegurarMaster(T);
   afirmar(pantallas.mayor.includes('Mayor por cuenta contable') && pantallas.mayor.includes('Bancos y caja'),
     'libro mayor por cuenta');
   afirmar(pantallas.mayor.includes('data-accion="mayor-cuenta"') && pantallas.mayor.includes('data-accion="mayor-banco"'),
@@ -4481,26 +4512,33 @@ prueba('procesos: las pantallas nuevas se dibujan sin datos sin resolver', () =>
     'mayor de una cuenta de banco');
   afirmar(pantallas.balance.includes('Balance general'), 'balance');
   afirmar(pantallas.resultados.includes('Estado de resultados'), 'resultados');
+  T.estado.sesion = null;
 });
 
 prueba('protege la cuenta del autor frente a desactivación y cambio de rol', () => {
   T.setRol('admin');
+  const master = asegurarMaster(T);
   const alta = T.crearUsuarioAdmin({
     nombre: 'Autor Costear', email: 'racarnevalig@gmail.com',
     clave: 'clave123', confirmar: 'clave123', rol: 'admin', master: true,
   });
   afirmar(alta.ok, 'alta del autor: ' + (alta && alta.error));
   const autor = T.estado.accesos.filter(function (c) { return c.email === 'racarnevalig@gmail.com'; })[0];
-  afirmar(autor && autor.master && autor.activo, 'autor activo y master');
+  afirmar(autor && autor.activo && !autor.master, 'el autor no se vuelve master automáticamente');
+  afirmar(T.estado.accesos.filter(function (c) { return c.master; }).length === 1,
+    'el comprador sigue siendo el único master');
   afirmar(!T.cambiarRolUsuario(autor.id, 'vendedor').ok, 'el autor no cambia de rol');
   afirmar(!T.alternarUsuario(autor.id, false).ok, 'el autor no se desactiva');
-  afirmar(autor && autor.activo && autor.master && autor.rol === 'admin', 'el autor sigue operativo');
+  afirmar(autor && autor.activo && !autor.master && autor.rol === 'admin', 'el autor sigue operativo');
+  afirmar(!T.cambiarRolUsuario(master.id, 'vendedor').ok, 'el master no cambia de rol');
+  afirmar(!T.alternarUsuario(master.id, false).ok, 'el master no se desactiva');
   const vista = T.Vistas.usuarios();
   const fila = vista.split('<tr>').filter(function (f) { return f.indexOf('racarnevalig@gmail.com') >= 0; })[0] || '';
   afirmar(fila && fila.indexOf('data-form="usuario-rol"') < 0 && fila.indexOf('data-accion="usuario-activo"') < 0,
     'la cuenta del autor no ofrece rol ni desactivación');
   T.estado.accesos = T.estado.accesos.filter(function (c) { return c.email !== 'racarnevalig@gmail.com'; });
   T.estado.usuarios = T.estado.usuarios.filter(function (u) { return u.email !== 'racarnevalig@gmail.com'; });
+  T.estado.sesion = null;
 });
 
 prueba('pagos: la configuración nace en transferencia y solo la edita el administrador', () => {
@@ -4856,6 +4894,8 @@ prueba('suscriptores: alta, activación, suspensión y edición', () => {
   const A = ADM.Acciones;
   const Q = ADM.Consultas;
   ADM.setRol('admin');
+  asegurarMaster(ADM);
+  const sesionAntes = ADM.estado.sesion && ADM.estado.sesion.cuenta_id;
 
   const alta = A.crearSuscriptor({
     nombre: 'Cliente Prueba', email: 'cliente@prueba.test', clave: 'clave123',
@@ -4867,7 +4907,7 @@ prueba('suscriptores: alta, activación, suspensión y edición', () => {
   igual(cuenta.rol, 'administracion', 'rol');
   igual(Q.estadoSuscriptor(cuenta), 'activa', 'queda activa');
   igual(Q.diasDeSuscriptor(cuenta), 10, 'diez días');
-  afirmar(!ADM.estado.sesion, 'no cambia la sesión actual');
+  igual(ADM.estado.sesion && ADM.estado.sesion.cuenta_id, sesionAntes, 'no cambia la sesión actual');
 
   afirmar(!A.crearSuscriptor({ nombre: 'Otro', email: 'cliente@prueba.test', clave: 'clave123' }).ok,
     'no repite correo');
@@ -4912,6 +4952,7 @@ prueba('suscriptores: no se puede suspender la cuenta propia y la pantalla se di
   const A = ADM.Acciones;
   const Q = ADM.Consultas;
   ADM.setRol('admin');
+  asegurarMaster(ADM);
   const propia = A.crearSuscriptor({
     nombre: 'Admin Prueba', email: 'admin@prueba.test', clave: 'clave123', plan: 'empresa', rol: 'admin',
   });
@@ -4944,6 +4985,7 @@ prueba('actividades: una cuenta de CxC enciende su módulo y apaga el resto', ()
   const A = ACT.Acciones;
   const Q = ACT.Consultas;
   ACT.setRol('admin');
+  asegurarMaster(ACT);
   const alta = A.crearSuscriptor({
     nombre: 'Cobranza Uno', email: 'cobranza@prueba.test', clave: 'clave123',
     plan: 'profesional', rol: 'administracion', dias: 30,
@@ -5006,6 +5048,7 @@ prueba('actividades: el administrador no cambia las suyas y la pantalla las dibu
   const A = ACT.Acciones;
   ACT.salirSistema();
   ACT.setRol('admin');
+  asegurarMaster(ACT);
   const alta = A.crearSuscriptor({
     nombre: 'Admin Dos', email: 'admin2@prueba.test', clave: 'clave123', plan: 'empresa', rol: 'admin',
   });
@@ -5018,6 +5061,7 @@ prueba('actividades: el administrador no cambia las suyas y la pantalla las dibu
 
   ACT.salirSistema();
   ACT.setRol('admin');
+  asegurarMaster(ACT);
   const otra = A.crearSuscriptor({
     nombre: 'Operador Tres', email: 'operador3@prueba.test', clave: 'clave123', plan: 'basico', rol: 'vendedor',
   });
@@ -5029,6 +5073,7 @@ prueba('actividades: el administrador no cambia las suyas y la pantalla las dibu
   afirmar(vista.includes('name="act:cobranza.abono"'), 'casilla de actividad');
   afirmar(vista.includes('data-todos'), 'interruptor general');
   afirmar(!vista.includes('undefined') && !vista.includes('NaN'), 'sin datos sin resolver');
+  ACT.estado.sesion = null;
 });
 
 prueba('centro: margen, inventario, brecha y controles de la cabecera', () => {

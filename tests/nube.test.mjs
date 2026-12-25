@@ -85,7 +85,9 @@ try {
   const admin = crearApp();
   const A = admin.Costear;
 
-  const registro = A.registrarCuenta({
+  const registro = A.registrarEmpresa({
+    empresa: 'Empresa de prueba, C.A.',
+    rif: 'J-12345678-9',
     nombre: 'Administrador Prueba',
     email: 'racarnevalig@gmail.com',
     clave: 'claveAdmin1',
@@ -178,6 +180,94 @@ try {
     accion: 'guardar', codigo, version: estadoApi.datos.version, estado: estadoApi.datos.estado,
   }, token);
   afirmar(repetida.status === 409 && repetida.datos.conflicto, 'una version vieja debe devolver conflicto');
+
+  // Segunda empresa: registro público, base limpia, plan Básico, master único y
+  // cupo de 1 empleado adicional. También comprueba que un empleado no puede
+  // escalar cuentas, rol, plan ni licencia en la API.
+  const duenoB = crearApp();
+  const D = duenoB.Costear;
+  const registroB = D.registrarEmpresa({
+    empresa: 'Empresa B, C.A.',
+    rif: 'J-22222222-2',
+    nombre: 'Dueño B',
+    email: 'duenoB@prueba.local',
+    clave: 'claveDuenoB1',
+    confirmar: 'claveDuenoB1',
+    plan: 'basico',
+    pregunta: 'Pregunta B',
+    respuesta: 'Respuesta B',
+  });
+  afirmar(registroB && registroB.ok, 'la segunda empresa debe registrarse');
+  const masterB = D.estado.accesos.filter((c) => c.master);
+  afirmar(masterB.length === 1 && masterB[0].email === 'duenob@prueba.local',
+    'la empresa nueva debe tener un solo master comprador');
+  afirmar(D.estado.productos.length === 0 && D.estado.facturas.length === 0,
+    'la empresa nueva debe nacer con datos propios y vacios');
+
+  const empB = D.crearUsuarioAdmin({
+    nombre: 'Empleado B', email: 'empleadob@prueba.local',
+    clave: 'claveEmpB1', confirmar: 'claveEmpB1', rol: 'vendedor',
+  });
+  afirmar(empB && empB.ok, 'el master debe agregar el primer empleado');
+  const empB2 = D.crearUsuarioAdmin({
+    nombre: 'Empleado B2', email: 'empleadob2@prueba.local',
+    clave: 'claveEmpB2', confirmar: 'claveEmpB2', rol: 'vendedor',
+  });
+  afirmar(!empB2.ok && /permite 1 empleado/.test(empB2.error),
+    'Básico solo permite 1 empleado activo adicional al master');
+  afirmar(!D.cambiarRolUsuario(masterB[0].id, 'vendedor').ok &&
+    !D.alternarUsuario(masterB[0].id, false).ok,
+    'el master comprador no puede cambiarse de rol ni desactivarse');
+
+  const pubB = await D.Nube.publicar();
+  afirmar(pubB && pubB.ok && pubB.codigo && pubB.codigo !== codigo,
+    'la segunda empresa debe recibir su propio codigo');
+  const codigoB = pubB.codigo;
+
+  const loginEmpB = await llamarApi({
+    accion: 'entrar', codigo: codigoB, email: 'empleadob@prueba.local', clave: 'claveEmpB1',
+  });
+  afirmar(loginEmpB.status === 200 && loginEmpB.datos.token, 'el empleado B debe entrar en su empresa');
+  const tokenEmpB = loginEmpB.datos.token;
+  const estadoB = await llamarApi({ accion: 'estado', codigo: codigoB }, tokenEmpB);
+  const baseB = estadoB.datos.estado;
+  const versionB = estadoB.datos.version;
+
+  const escalarMiembro = JSON.parse(JSON.stringify(baseB));
+  escalarMiembro.accesos.find((c) => c.email === 'empleadob@prueba.local').master = true;
+  const intentoMaster = await llamarApi({
+    accion: 'guardar', codigo: codigoB, version: versionB, estado: escalarMiembro,
+  }, tokenEmpB);
+  afirmar(intentoMaster.status === 403, 'un empleado no puede marcarse master');
+
+  const escalarCuenta = JSON.parse(JSON.stringify(baseB));
+  escalarCuenta.accesos.push(Object.assign({}, escalarCuenta.accesos.find((c) =>
+    c.email === 'empleadob@prueba.local'), { id: 99, email: 'otro@prueba.local', master: false }));
+  const intentoCuenta = await llamarApi({
+    accion: 'guardar', codigo: codigoB, version: versionB, estado: escalarCuenta,
+  }, tokenEmpB);
+  afirmar(intentoCuenta.status === 403, 'un empleado no puede agregar cuentas');
+
+  const escalarPlan = JSON.parse(JSON.stringify(baseB));
+  escalarPlan.suscripcion.plan = 'empresa';
+  const intentoPlan = await llamarApi({
+    accion: 'guardar', codigo: codigoB, version: versionB, estado: escalarPlan,
+  }, tokenEmpB);
+  afirmar(intentoPlan.status === 403, 'un empleado no puede cambiar el plan');
+
+  const loginMasterB = await llamarApi({
+    accion: 'entrar', codigo: codigoB, email: 'duenoB@prueba.local', clave: 'claveDuenoB1',
+  });
+  afirmar(loginMasterB.status === 200 && loginMasterB.datos.token,
+    'el master B debe entrar a su empresa');
+  const estadoMasterB = await llamarApi({ accion: 'estado', codigo: codigoB }, loginMasterB.datos.token);
+  const excesoB = JSON.parse(JSON.stringify(estadoMasterB.datos.estado));
+  excesoB.accesos.push(Object.assign({}, excesoB.accesos.find((c) =>
+    c.email === 'empleadob@prueba.local'), { id: 100, email: 'tercero@prueba.local', master: false }));
+  const intentoExceso = await llamarApi({
+    accion: 'guardar', codigo: codigoB, version: estadoMasterB.datos.version, estado: excesoB,
+  }, loginMasterB.datos.token);
+  afirmar(intentoExceso.status === 403, 'la API debe rechazar exceder el cupo del plan');
 
   console.log(`${pasos - fallos}/${pasos} comprobaciones en verde`);
 } catch (err) {

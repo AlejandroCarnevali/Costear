@@ -303,21 +303,29 @@
 <section class="capitulo" id="c3">
   <div class="capitulo__numero">Sección 03</div>
   <h2>Cuenta, roles y licencia</h2>
-  <h3>Crear la cuenta</h3>
-  <p>En la pantalla de acceso elija <strong>Crear cuenta</strong>. Complete nombre,
-    correo, clave, confirmación y una pregunta de recuperación. La cuenta queda
-    guardada en este navegador. No hay recuperación por correo: conserve la
-    pregunta y la respuesta.</p>
+  <h3>Registrar la empresa</h3>
+  <p>En la pantalla de acceso elija <strong>Registrar empresa</strong>. Complete nombre
+    y RIF de la empresa, plan y los datos del comprador (nombre, correo, clave,
+    confirmación y pregunta de recuperación). La app crea una base limpia para esa
+    empresa: no copia clientes, ventas ni empleados de otra. El comprador queda como
+    <strong>único master</strong>. Al publicarse en la nube recibe un código de 10
+    caracteres que el master comparte con los empleados.</p>
+  <p>En modo local la empresa queda en este navegador. En <strong>Empresa en línea</strong>,
+    cada empresa tiene su propio estado y código; los datos no se mezclan. No hay
+    recuperación por correo: conserve la pregunta y la respuesta.</p>
   <h3>Roles</h3>
   <table>
     <thead><tr><th>Rol</th><th>Puede</th><th>No puede</th></tr></thead>
     <tbody>
-      <tr><td><strong>Administrador</strong></td><td>Todo: usuarios, módulos, pagos, costos, aprobar gastos, ajustes y respaldo.</td><td>—</td></tr>
+      <tr><td><strong>Master (comprador)</strong></td><td>Todo; es el único que agrega empleados hasta el cupo del plan, da de alta suscriptores/cuentas, cambia el plan y publica la empresa.</td><td>No se desactiva, no cambia de rol y no puede crear otro master.</td></tr>
+      <tr><td><strong>Administrador</strong></td><td>Roles, módulos, operaciones, costos, aprobar gastos, ajustes y respaldo.</td><td>No agrega usuarios ni cambia el plan ni el master.</td></tr>
       <tr><td><strong>Administración</strong></td><td>Ventas, compras, clientes, proveedores, costos, caja, gastos (registrar/pagar), nómina y reportes.</td><td>Aprobar gastos, gestionar usuarios, módulos o pagos.</td></tr>
       <tr><td><strong>Despacho</strong></td><td>Crear órdenes y mover su estado (aprobar, despachar, entregar).</td><td>Generar pedidos, cobrar, costos, compras o ajustes.</td></tr>
       <tr><td><strong>Vendedor</strong></td><td>Crear pedidos para clientes existentes; tareas y mensajes.</td><td>Generar pedidos, cobrar, crear clientes/productos, costos o ajustes.</td></tr>
     </tbody>
   </table>
+  <p>Solo el master agrega empleados. El cupo del plan es de empleados activos
+    <strong>adicionales al master</strong>: Básico 1, Profesional 5 y Empresa 999.</p>
   <p>El selector de rol de la barra superior permite comprobar la interfaz. El
     cambio de rol es una comodidad de la demo y del administrador; no es un sistema
     de seguridad criptográfico. En un equipo compartido, use cuentas separadas y
@@ -330,11 +338,11 @@
     menú y las rutas.</p>
   <h3>Planes</h3>
   <table>
-    <thead><tr><th>Plan</th><th>Precio referencia</th><th>Usuarios</th></tr></thead>
+    <thead><tr><th>Plan</th><th>Precio referencia</th><th>Empleados adicionales + master</th></tr></thead>
     <tbody>
       <tr><td>Básico</td><td>USD 19 / mes</td><td>1</td></tr>
       <tr><td>Profesional</td><td>USD 39 / mes</td><td>5</td></tr>
-      <tr><td>Empresa</td><td>USD 79 / mes</td><td>Ilimitados</td></tr>
+      <tr><td>Empresa</td><td>USD 79 / mes</td><td>999</td></tr>
     </tbody>
   </table>
   <p>La licencia por módulos se calcula en <code>#/suscripcion</code>. Sin servidor,
@@ -994,9 +1002,11 @@
   <p>Correcto: es un PDF de control con número <code>FE-…</code>. Para un pedido
     fiscal necesita un proveedor certificado y firma electrónica.</p>
   <h3>¿Puedo trabajar en red o varios usuarios?</h3>
-  <p>El archivo único guarda en el navegador; no es multiusuario concurrente. Para
-    login real y varias sesiones use el backend de <code>src/</code>, que cubre
-    siete módulos, no todo el HTML.</p>
+  <p>El archivo único guarda una empresa en el navegador. Para varias sesiones use
+    <strong>Empresa en línea</strong>: el master registra la empresa, la publica y
+    comparte su código con los empleados. Cada nueva empresa registrada desde la
+    landing nace con sus propios datos y su propio código. El backend de
+    <code>src/</code> es otra opción para los siete módulos que expone.</p>
 </section>
 
 <!-- 29 -->
@@ -1012,7 +1022,7 @@
       <tr><td>Conciliación</td><td>Manual; no se conecta al banco.</td></tr>
       <tr><td>Sin lotes/vencimientos</td><td>No hay trazabilidad por lote ni recall.</td></tr>
       <tr><td>Sin MRP</td><td>No sugiere compras, capacidad ni programa la planta.</td></tr>
-      <tr><td>Un solo navegador</td><td>No hay concurrencia multiusuario en el HTML.</td></tr>
+      <tr><td>Un solo navegador (modo local)</td><td>El HTML local guarda una empresa por navegador; para varias sesiones use Empresa en línea con un código por empresa.</td></tr>
       <tr><td>Backend parcial</td><td><code>src/</code> no expone costos, producción ni contabilidad.</td></tr>
     </tbody>
   </table>

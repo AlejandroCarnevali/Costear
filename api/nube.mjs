@@ -11,7 +11,9 @@ import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto
 const LIMITE_ESTADO = 4_000_000;
 const DURACION_SESION = 30 * 24 * 60 * 60 * 1000;
 const ALFABETO_CODIGO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const CUENTA_AUTOR = 'racarnevalig@gmail.com';
+// Empleados activos adicionales al master. Debe coincidir con PLANES del cliente.
+const PLANES = { basico: 1, profesional: 5, empresa: 999 };
+const CAMPOS_SOLO_MASTER = ['usuarios', 'suscripcion'];
 
 const ESQUEMA = [
   `CREATE TABLE IF NOT EXISTS nube_empresas (
@@ -110,14 +112,85 @@ function cuentaDe(estado, email) {
   return (estado.accesos || []).find((cuenta) => normalizarEmail(cuenta.email) === buscado) || null;
 }
 
-function esAdmin(cuenta) {
-  if (!cuenta) return false;
-  return cuenta.rol === 'admin' || cuenta.rol === 'master' ||
-    Boolean(cuenta.master) || normalizarEmail(cuenta.email) === CUENTA_AUTOR;
+function esMaster(cuenta) {
+  return Boolean(cuenta && cuenta.master);
 }
 
 function cuentaActiva(cuenta) {
   return Boolean(cuenta) && cuenta.activo !== 0 && !cuenta.suspendida;
+}
+
+function masterDe(estado) {
+  return (estado.accesos || []).filter((cuenta) => cuenta.master) || [];
+}
+
+function planEmpresaDe(estado) {
+  const master = masterDe(estado)[0];
+  if (master && PLANES[master.plan]) return master.plan;
+  if (estado.suscripcion && PLANES[estado.suscripcion.plan]) return estado.suscripcion.plan;
+  return 'profesional';
+}
+
+function empleadosActivos(estado) {
+  return (estado.accesos || []).filter((cuenta) =>
+    !cuenta.master && cuenta.activo !== 0 && !cuenta.suspendida).length;
+}
+
+function validarEmpresa(estado, actual) {
+  const maestros = masterDe(estado);
+  if (maestros.length !== 1) {
+    throw conError('La empresa debe tener un solo master.', 400);
+  }
+  const master = maestros[0];
+  if (!cuentaActiva(master)) {
+    throw conError('El master de la empresa debe estar activo.', 403);
+  }
+  const plan = planEmpresaDe(estado);
+  const limite = PLANES[plan] || PLANES.profesional;
+  const activos = empleadosActivos(estado);
+  const previos = actual ? empleadosActivos(actual) : 0;
+  // Cambiar a un plan menor con empleados de mas se rechaza; un estado que ya
+  // venia por encima del cupo puede corregirse o seguir trabajando.
+  if (actual && plan !== planEmpresaDe(actual) && activos > limite) {
+    throw conError('El plan ' + plan + ' permite ' + limite +
+      ' empleado(s) activo(s) ademas del master; desactive empleados antes de bajar.', 403);
+  }
+  if (activos > limite) {
+    // Permite corregir un estado que ya venia por encima del cupo (por ejemplo
+    // tras bajar de plan), pero no agregar ni reactivar empleados por encima.
+    if (!(previos > limite && activos <= previos)) {
+      throw conError('El plan ' + plan + ' permite ' + limite +
+        ' empleado(s) activo(s) ademas del master.', 403);
+    }
+  }
+  return plan;
+}
+
+function accesosPermitidosEmpleado(actuales, nuevos, emailSesion) {
+  if (!Array.isArray(actuales) || !Array.isArray(nuevos)) return false;
+  if (actuales.length !== nuevos.length) return false;
+  const email = normalizarEmail(emailSesion);
+  const permitidosPropios = new Set(['hash', 'salt', 'pregunta', 'respuesta', 'ultimo_acceso']);
+  for (let i = 0; i < actuales.length; i += 1) {
+    const viejo = actuales[i] || {};
+    const nuevo = nuevos[i] || {};
+    if (normalizarEmail(viejo.email) !== normalizarEmail(nuevo.email)) return false;
+    if (viejo.master) {
+      // El master no lo modifica un empleado, ni siquiera su licencia o rol.
+      if (JSON.stringify(viejo) !== JSON.stringify(nuevo)) return false;
+    } else if (normalizarEmail(viejo.email) === email) {
+      // Su propia ficha solo admite cambio de clave/recuperación.
+      const claves = new Set([...Object.keys(viejo), ...Object.keys(nuevo)]);
+      for (const clave of claves) {
+        if (permitidosPropios.has(clave)) continue;
+        if (JSON.stringify(viejo[clave]) !== JSON.stringify(nuevo[clave])) return false;
+      }
+    } else if (nuevo.master) {
+      // Otro empleado no puede convertirse en master.
+      return false;
+    }
+  }
+  return true;
 }
 
 function conError(mensaje, status) {
@@ -163,9 +236,10 @@ async function empresaDe(codigo) {
 async function publicar(body) {
   const estado = sanitizarEstado(body.estado);
   if (tamanoJson(estado) > LIMITE_ESTADO) throw conError('La empresa es demasiado grande para publicarla.', 413);
+  validarEmpresa(estado);
   const cuenta = cuentaDe(estado, body.adminEmail);
-  if (!cuentaActiva(cuenta) || !esAdmin(cuenta)) {
-    throw conError('Solo una cuenta administradora activa puede publicar la empresa.', 403);
+  if (!cuentaActiva(cuenta) || !esMaster(cuenta)) {
+    throw conError('Solo el master activo puede publicar la empresa.', 403);
   }
 
   let codigo = null;
@@ -223,11 +297,23 @@ async function guardar(body, sesion) {
   const fila = await empresaDe(sesion.codigo);
   if (!fila) throw conError('La empresa ya no existe.', 404);
   const actual = JSON.parse(fila.estado);
-  if (!cuentaActiva(cuentaDe(actual, sesion.email))) throw conError('Su cuenta ya no esta activa.', 401);
+  const cuentaSesion = cuentaDe(actual, sesion.email);
+  if (!cuentaActiva(cuentaSesion)) throw conError('Su cuenta ya no esta activa.', 401);
 
   if (Number(fila.version) !== version) {
     return { conflicto: true, version: Number(fila.version) };
   }
+  if (!esMaster(cuentaSesion)) {
+    for (const campo of CAMPOS_SOLO_MASTER) {
+      if (JSON.stringify(actual[campo] ?? null) !== JSON.stringify(estado[campo] ?? null)) {
+        throw conError('Solo el master puede cambiar usuarios, roles, licencia o plan.', 403);
+      }
+    }
+    if (!accesosPermitidosEmpleado(actual.accesos, estado.accesos, sesion.email)) {
+      throw conError('Un empleado solo puede cambiar su propia clave, no cuentas ni permisos.', 403);
+    }
+  }
+  validarEmpresa(estado, actual);
   const resultado = await cliente().execute({
     sql: 'UPDATE nube_empresas SET estado = ?, version = version + 1, actualizado_en = ? WHERE codigo = ? AND version = ?',
     args: [JSON.stringify(estado), Date.now(), sesion.codigo, version],

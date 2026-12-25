@@ -117,7 +117,9 @@ Los permisos se aplican **en el servidor**, no solo ocultando botones.
 | Crear usuarios | ✓ | — | — | — |
 
 Una acción no permitida responde **403** con explicación; la interfaz no muestra el
-botón que el rol no puede usar.
+botón que el rol no puede usar. Esta tabla describe el servidor Node de `src/`.
+En la app HTML de un solo archivo el alta de usuarios corresponde al master
+comprador, según la sección 13.
 
 ---
 
@@ -193,7 +195,7 @@ costear/
 │       ├── layout.js      armazón, iconos, componentes, login
 │       └── pages.js       las pantallas
 ├── tests/audit.test.mjs   41 pruebas
-├── tests/nube.test.mjs    27 comprobaciones del modo en línea y formularios de auditoría
+├── tests/nube.test.mjs    40 comprobaciones del modo en línea y registro de empresas
 └── tools/q.mjs            consulta rápida para verificación manual
 ```
 
@@ -216,7 +218,7 @@ costear/
 
 **No cubierto por esta auditoría:** la apariencia renderizada (no hay navegador
 automatizado en este entorno), pruebas de carga o concurrencia, HTTPS, copias de
-seguridad y despliegue multiempresa real.
+seguridad y validación contra el Turso de producción.
 
 ---
 
@@ -239,10 +241,11 @@ seguridad y despliegue multiempresa real.
 
 Resultado actual: **41/41 en verde (incluye la pasarela)**.
 
-La app de un solo archivo tiene sus propias auditorías: maestra 253/253, comercial
-36/36, Basic 36/36, 3D 253/253 y landing 9/9. El modo «Empresa en línea» se prueba
-de punta a punta con `node tests/nube.test.mjs` (27/27): publica desde un navegador
-simulado, entra desde otro y comprueba la sincronización y el conflicto de versiones.
+La app de un solo archivo tiene sus propias auditorías: maestra 254/254, comercial
+36/36, Basic 36/36, 3D 254/254 y landing 9/9. El modo «Empresa en línea» se prueba
+de punta a punta con `node tests/nube.test.mjs` (40/40): publica desde un navegador
+simulado, entra desde otro, comprueba el registro de una empresa nueva, master
+único, cupo Básico y el rechazo de escalamientos de cuentas por empleados.
 
 ---
 
@@ -352,33 +355,52 @@ automáticamente desde la app de un solo archivo.
 - Vercel instala las dependencias (`installCommand: npm install`); el resto del
   sitio se sigue sirviendo como archivos estáticos.
 
-**Cómo se activa**
+**Registrar una empresa nueva**
 
-1. Entre al Costear publicado con una cuenta administradora o master.
-2. Cree los usuarios de los empleados en **Usuarios → Crear usuario**.
-3. En la misma pantalla, en la sección **Empresa en línea**, pulse **Publicar
-   empresa en línea**. Se sube el estado actual (empresa, catálogo, cuentas, etc.) y
-   se muestra un código de 10 caracteres.
-4. Comparta el código con los empleados.
+1. Desde la landing, pulse **Registrar empresa** (o abra `#/registro`).
+2. Indique nombre y RIF de la empresa, plan y los datos del comprador (nombre,
+   correo, clave y pregunta de recuperación).
+3. La app crea una base limpia con la empresa, la tasa, el IVA, la configuración y
+   **un único master: el comprador**. No copia clientes, ventas, empleados ni
+   cuentas de otra empresa. En el mismo paso la publica en Turso y le asigna un
+   **código propio de 10 caracteres**. Cada empresa queda en su propia fila/estado;
+   los datos de una no se mezclan con los de otra.
+4. El master ve el código en **Usuarios → Empresa en línea** y lo comparte. Solo
+   el master agrega empleados en **Usuarios → Crear usuario**, con el cupo de su
+   plan: **Básico 1, Profesional 5 y Empresa 999 empleados activos adicionales al
+   master**. El alta de suscriptores/cuentas y el cambio de plan también son solo
+   del master.
 5. Cada empleado abre `#/entrar?empleado=1`, usa el formulario **Empresa en línea**,
    escribe el código, su correo y su clave.
 6. Los cambios se guardan en la nube unos 0,8 s después de cada guardado. Si dos
    personas editan a la vez, la versión vieja recibe un conflicto y debe recargar la
    página para no pisar cambios.
 
+**Si ya tiene una empresa local**
+
+Un master puede usar **Publicar empresa en línea** en su empresa actual. Cada
+publicación crea otro código y otro estado independiente; no reemplaza los datos de
+las empresas anteriores. Para una empresa completamente nueva use el registro desde
+la landing.
+
 **Notas**
 
+- Hay exactamente un master por empresa: la cuenta que adquirió el sistema. El
+  master no se puede desactivar ni cambiar de rol. Ya no existe la casilla
+  **Perfil master** al crear usuarios; las cuentas nuevas siempre son empleados.
+- La cuenta del autor no se convierte en master por tener su correo: eso solo
+  ocurre si registra o compra una empresa. Su cuenta de autor conserva su protección
+  y licencia de autor, pero no es master automático de empresas de clientes.
 - Si la empresa ya se publicó en ese navegador, el código queda guardado. Al cerrar
   sesión se borra el token, pero se conserva el código para volver a entrar.
 - El código de empresa no sustituye la clave de cada empleado: la API valida el
   correo y la contraseña interna contra las cuentas publicadas.
-- La casilla **Perfil master** concede acceso total por encima del rol. Déjela
-  desmarcada para los empleados que deban respetar los límites; la cuenta del autor
-  conserva master por diseño. La cuenta del autor tampoco se puede desactivar ni
-  cambiar de rol desde **Usuarios**, y al sincronizar el estado en línea se
-  normaliza siempre como activa y master.
 - La API expone `publicar`, `entrar`, `estado`, `guardar` y `ping` en `POST /api/nube`.
-  Las sesiones duran 30 días y se guardan fuera del estado compartido.
+  `publicar` exige un master activo y un solo master; la API rechaza un segundo
+  master, el exceso de cupo, el alta de cuentas y el cambio de plan por empleados.
+  Los administradores empleados pueden gestionar roles, licencia y suscriptores
+  existentes, pero no tocar al master ni crear cuentas nuevas. Las sesiones duran
+  30 días y se guardan fuera del estado compartido.
 - El estado compartido incluye las cuentas y sus hashes de contraseña. El modo está
   pensado para el equipo de una misma empresa; no use el mismo código con terceros.
 - Disponible en la edición completa, comercial, Basic y 3D; Costear Agrícola sigue
@@ -392,4 +414,4 @@ automáticamente desde la app de un solo archivo.
 node tests/nube.test.mjs
 ```
 
-27/27 comprobaciones. Usa un archivo libSQL temporal; no necesita Turso.
+40/40 comprobaciones. Usa un archivo libSQL temporal; no necesita Turso.
